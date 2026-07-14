@@ -1,0 +1,194 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+This chapter presents the final experimental evaluation of AdaptiveGuard using the fresh seed-42 benchmark logs stored in \texttt{defense\_results/temp}. To avoid mixing inconsistent metric code paths, all quantitative claims in this chapter are aligned with a post-hoc replay of the final round-50 shared encoder together with the saved local heads for each client. Round-level plots from \texttt{round\_metrics.csv} are therefore treated only as qualitative training traces, while the tables and discussion below use the final personalized evaluation as the source of truth.
+
+\section{Evaluation Parameters}
+\label{sec:evaluation_parameters}
+
+\subsection{Detection Metrics}
+\label{subsec:detection_metrics}
+
+The main task is 10-class traffic classification on the \texttt{attack\_cat} target of UNSW-NB15. We report macro F1-score as the primary metric because it weights minority attack classes equally, and weighted F1-score as a complementary metric reflecting class-frequency imbalance. Accuracy is discussed only as a secondary indicator.
+
+\subsection{Robustness Metrics}
+\label{subsec:robustness_metrics}
+
+Attack Success Rate (ASR) is reported from the final personalized evaluation as the fraction of non-benign test samples that are predicted as benign. This definition is applied consistently across the attack scenarios in the final benchmark summary.
+
+For the two personalized defenses, we also report malicious-client Detection Rate and client-level False Positive Rate (FPR) from the exported \texttt{attack\_detection.csv} logs. These detection metrics are directly meaningful for AdaptiveGuard and pFL-IDS because they implement an explicit client-screening pipeline. The standard aggregation baselines do not expose a directly comparable client-level detector, so the Detection Rate and FPR discussion focuses on the two personalized methods.
+
+\section{Simulation Method}
+\label{sec:simulation_method}
+
+\subsection{Dataset}
+\label{subsec:dataset}
+
+The experiments use the UNSW-NB15 dataset. In the current preprocessing pipeline, the training and testing CSV files are merged, duplicates are removed, categorical fields are one-hot encoded, and numeric features are standardized. After preprocessing, the benchmark uses 257,673 records, 196 input features, and 10 traffic classes (1 benign class and 9 attack classes).
+
+The processed data are partitioned across 20 clients through a Dirichlet-based non-IID split. Each client is then split into local train/test partitions with an 85/15 ratio while preserving local class coverage as much as possible.
+
+\subsection{Experimental Setup}
+\label{subsec:experimental_setup}
+
+All experiments are conducted with the Flower simulation framework using 20 clients and 50 communication rounds. The reported benchmark uses full participation in every round (\texttt{fraction\_fit = 1.0}, 20/20 clients selected), so the comparison mainly reflects the aggregation, reputation, and detection pipeline. The local training procedure follows the two-phase personalized setting from the implementation: 4 epochs of shared-model training with logit-adjustment loss followed by 4 epochs of local-head personalization with cross-entropy loss. The optimizer is Adam with learning rate 0.005 and batch size 64.
+
+The benign, label-flipping, and model-scaling scenarios use Dirichlet $\alpha = 0.1$, whereas the delayed-activation scenario uses $\alpha = 0.05$ as in the current code path. Six malicious clients are used in every attack scenario (clients 14--19, i.e., 30\% of the federation). In the delayed-activation scenario, those six clients behave normally until round 15 and then switch to the label-flipping attack.
+
+For the personalized defenses, the reputation-related hyperparameters are the same across the benchmark: exploration constant $c = 0.1$, reputation momentum $\beta = 0.1$, similarity weight $w_{\mathrm{sim}} = 0.6$, F1 weight $w_{\mathrm{f1}} = 0.4$, ASR weight $w_{\mathrm{asr}} = 0.3$, warm-up rounds $= 15$, hard-filter threshold $= 0.3$, ASR decay threshold $= 0.5$, and ASR decay penalty $= 0.3$.
+
+\subsection{Baseline Methods}
+\label{subsec:baselines}
+
+AdaptiveGuard is compared against four baselines: FedAvg, Krum, Multi-Krum, and pFL-IDS. FedAvg provides the undefended standard FL baseline, Krum and Multi-Krum represent robust aggregation baselines, and pFL-IDS is the closest personalized-defense baseline.
+
+\subsection{Attack Scenarios}
+\label{subsec:attack_scenarios}
+
+The benchmark contains four scenarios:
+\begin{itemize}
+    \item \textbf{Benign}: no malicious clients.
+    \item \textbf{Label flipping}: 6 malicious clients flip attack labels to the benign class with poison ratio 0.8.
+    \item \textbf{Model scaling}: 6 malicious clients multiply their shared-model update by $-1$.
+    \item \textbf{Delayed activation}: the same 6 malicious clients behave honestly until round 15 and then start the label-flipping attack.
+\end{itemize}
+
+\section{Final Personalized Evaluation}
+\label{sec:final_personalized_results}
+
+Table~\ref{tab:f1_comparison} summarizes the final macro F1-scores across all four scenarios. The highest average macro F1 over the four scenarios belongs to pFL-IDS (0.7553), followed closely by AdaptiveGuard (0.7510). Therefore, the refreshed benchmark does not support the earlier claim that AdaptiveGuard is the top method on average macro F1.
+
+\begin{table}[htbp]
+\centering
+\caption{Final macro F1-score after replaying the saved round-50 model and local heads.}
+\label{tab:f1_comparison}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Method} & \textbf{Benign} & \textbf{Label Flipping} & \textbf{Model Scaling} & \textbf{Delayed Activation} \\
+\hline
+FedAvg & 0.7057 & 0.6988 & 0.5523 & 0.8073 \\
+Krum & \textbf{0.7463} & \textbf{0.7333} & 0.6053 & \textbf{0.8654} \\
+Multi-Krum & 0.7433 & 0.7327 & \textbf{0.7215} & 0.7724 \\
+pFL-IDS & 0.7345 & \textbf{0.7346} & 0.7166 & 0.8355 \\
+AdaptiveGuard & 0.7154 & 0.7314 & 0.6970 & 0.8603 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Benign Scenario}
+\label{subsec:no_attack_performance}
+
+In the benign setting, Krum achieves the strongest macro F1-score (0.7463), followed by Multi-Krum (0.7433), pFL-IDS (0.7345), AdaptiveGuard (0.7154), and FedAvg (0.7057). Weighted F1 remains high for all methods (0.9473--0.9575), indicating that most methods preserve good performance on dominant classes even though the macro F1 values reveal weaker balance across minority classes.
+
+AdaptiveGuard is therefore not the strongest clean-data method in the refreshed benchmark. This is important for the thesis narrative: the contribution of AdaptiveGuard should be interpreted as a defense-oriented personalized method rather than as the best pure classifier under benign conditions.
+
+\subsection{Label-Flipping Scenario}
+\label{subsec:label_flipping_performance}
+
+Under label flipping, the strongest final macro F1 results are tightly clustered: pFL-IDS reaches 0.7346, Krum 0.7333, Multi-Krum 0.7327, and AdaptiveGuard 0.7314, while FedAvg drops to 0.6988. Weighted F1 remains above 0.948 for all methods, with AdaptiveGuard at 0.9559 and pFL-IDS at 0.9556.
+
+The more informative comparison here is between the two personalized defenses. pFL-IDS is slightly better on final macro F1 and ASR (0.0126 vs. 0.0139), but AdaptiveGuard achieves a lower client-level FPR (0.1029 vs. 0.1500). Detection Rate shows the opposite trade-off: pFL-IDS detects more malicious clients on average (0.5533 vs. 0.4467). Thus, AdaptiveGuard appears more conservative, missing more attackers but also accusing fewer honest clients.
+
+\subsection{Model-Scaling Scenario}
+\label{subsec:model_scaling_performance}
+
+The refreshed model-scaling results are more clearly separated than the earlier stale summary suggested. Multi-Krum attains the highest macro F1-score at 0.7215, followed by pFL-IDS at 0.7166, AdaptiveGuard at 0.6970, Krum at 0.6053, and FedAvg at 0.5523. Weighted F1 remains high for the leading methods, with Multi-Krum at 0.9498, pFL-IDS at 0.9517, and AdaptiveGuard at 0.9428.
+
+Between the two personalized defenses, pFL-IDS is stronger on both macro F1 and ASR (0.7166/0.0170 versus 0.6970/0.0197), while AdaptiveGuard again shows the lower client-level FPR (0.1686 versus 0.1886). Both methods have the same average Detection Rate in this scenario (0.2333), which suggests that the main difference is calibration rather than raw detector sensitivity.
+
+\subsection{Delayed-Activation Scenario}
+\label{subsec:delayed_activation_performance}
+
+The delayed-activation setting produces the highest macro F1-scores in the benchmark because the first 14 rounds are benign and the final personalized replay benefits from the stronger shared representation learned before the attack begins. Krum is the top method at 0.8654 macro F1, and AdaptiveGuard is second at 0.8603. Among the two personalized defenses, AdaptiveGuard outperforms pFL-IDS on macro F1 (0.8603 vs. 0.8355), weighted F1 (0.9641 vs. 0.9603), and ASR (0.0078 vs. 0.0127).
+
+However, the client-level detection trade-off still favors pFL-IDS in this scenario: pFL-IDS reaches Detection Rate 0.5787 with FPR 0.3512, whereas AdaptiveGuard reaches Detection Rate 0.3750 with a higher FPR of 0.3889. Therefore, the delayed-activation results should not be written as a clean win for AdaptiveGuard. The accurate interpretation is narrower: AdaptiveGuard produces the better final classifier among the two personalized methods in this scenario, but pFL-IDS remains more aggressive and more effective at attacker identification according to the exported detection logs.
+
+\section{Attack Detection Results}
+\label{sec:attack_detection}
+
+\subsection{ASR Comparison}
+\label{subsec:asr_results}
+
+Table~\ref{tab:asr_comparison} reports the final ASR values for all methods. In the benign setting, ASR remains low for all methods. Under active attacks, the strongest method varies by scenario: Krum is slightly best on ASR in label flipping and delayed activation, while Multi-Krum is best under model scaling.
+
+\begin{table}[htbp]
+\centering
+\caption{Final ASR across the four scenarios. Lower is better.}
+\label{tab:asr_comparison}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Method} & \textbf{Benign} & \textbf{Label Flip} & \textbf{Model Scale} & \textbf{Delayed} \\
+\hline
+FedAvg & 0.0106 & 0.0135 & 0.0266 & 0.0077 \\
+Krum & 0.0116 & \textbf{0.0110} & 0.0247 & 0.0080 \\
+Multi-Krum & 0.0137 & 0.0152 & \textbf{0.0123} & 0.0150 \\
+pFL-IDS & 0.0128 & 0.0126 & 0.0170 & 0.0127 \\
+AdaptiveGuard & 0.0217 & 0.0139 & 0.0197 & \textbf{0.0078} \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Client-Level Detection for Personalized Methods}
+\label{subsec:detection_rate}
+
+Because only the two personalized methods export directly comparable client-screening logs, Table~\ref{tab:detector_comparison} reports Detection Rate and client-level FPR only for AdaptiveGuard and pFL-IDS. The table makes the trade-off visible: pFL-IDS consistently detects more attackers, whereas AdaptiveGuard is more conservative in label flipping and model scaling but not in delayed activation.
+
+\begin{table}[htbp]
+\centering
+\caption{Client-level detection metrics for the personalized defenses.}
+\label{tab:detector_comparison}
+\begin{tabular}{|l|cc|cc|cc|}
+\hline
+\textbf{Method} & \multicolumn{2}{c|}{\textbf{Label Flipping}} & \multicolumn{2}{c|}{\textbf{Model Scaling}} & \multicolumn{2}{c|}{\textbf{Delayed Activation}} \\
+\cline{2-7}
+ & \textbf{DR} & \textbf{FPR} & \textbf{DR} & \textbf{FPR} & \textbf{DR} & \textbf{FPR} \\
+\hline
+pFL-IDS & \textbf{0.5533} & 0.1500 & 0.2333 & 0.1886 & \textbf{0.5787} & \textbf{0.3512} \\
+AdaptiveGuard & 0.4467 & \textbf{0.1029} & 0.2333 & \textbf{0.1686} & 0.3750 & 0.3889 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Discussion of Reputation Logs}
+\label{subsec:reputation_evolution}
+
+The reputation logs remain useful qualitatively: after the warm-up phase, both personalized methods begin to separate suspicious and trusted clients. Nevertheless, the refreshed benchmark shows that this separation is not yet calibrated well enough to guarantee a uniformly better robustness profile for AdaptiveGuard. The label-flipping and model-scaling logs suggest that AdaptiveGuard reduces false accusations relative to pFL-IDS, but the delayed-activation logs show the opposite pattern. This mixed behavior is more honest than the earlier over-optimistic narrative and better matches the exported CSV files.
+
+\section{Component-Wise Discussion}
+\label{sec:ablation}
+
+\subsection{Impact of the Adaptive Reputation Mechanism}
+\label{subsec:adaptive_rep_impact}
+
+The most relevant controlled comparison remains AdaptiveGuard versus pFL-IDS. The refreshed benchmark does not show a uniform win for AdaptiveGuard. Instead, the picture is scenario-dependent:
+\begin{itemize}
+    \item In \textbf{label flipping}, AdaptiveGuard lowers client-level FPR but also lowers Detection Rate and is slightly behind on macro F1.
+    \item In \textbf{model scaling}, AdaptiveGuard again lowers client-level FPR but trails pFL-IDS on macro F1 and ASR.
+    \item In \textbf{delayed activation}, AdaptiveGuard achieves the better final classifier (higher macro/weighted F1 and lower ASR), but pFL-IDS still detects more attackers and yields lower client-level FPR.
+\end{itemize}
+
+Therefore, the adaptive reputation mechanism should be presented as a trade-off mechanism rather than a dominant replacement for pFL-IDS under the current benchmark.
+
+\subsection{Impact of Two-Step Detection}
+\label{subsec:twostep_impact}
+
+Unlike the stale summaries from earlier runs, the current logs clearly show non-zero Detection Rate for both personalized methods in all three attack scenarios. This confirms that the two-step detection path is active. At the same time, the delayed-activation FPR values remain high for both methods, showing that detection-threshold calibration is still an open problem.
+
+\subsection{Impact of ASR-Triggered Decay}
+\label{subsec:asr_decay_impact}
+
+No separate no-decay ablation is available in the benchmark, so this component cannot be isolated quantitatively. The delayed-activation results nevertheless suggest that AdaptiveGuard's reputation dynamics do not collapse after the attack begins: the final classifier remains strong (macro F1 0.8603, weighted F1 0.9641, ASR 0.0078). The limitation is that the accompanying client-level detection remains noisy rather than decisively better than pFL-IDS.
+
+\subsection{Impact of Full Participation}
+\label{subsec:full_participation_impact}
+
+The final benchmark uses 20/20 client participation in every round. As a consequence, the UCB-based client-selection component is not isolated experimentally here. The reported differences are therefore attributable mainly to the aggregation, reputation update, and client-filtering logic. This should be stated explicitly to avoid overstating the benchmark evidence for the sampling component.
+
+\section{Summary}
+\label{sec:results_summary}
+
+The refreshed seed-42 benchmark leads to a more conservative and more accurate conclusion than the earlier stale thesis text. AdaptiveGuard is competitive, but it is not the best method on average macro F1. pFL-IDS is slightly higher on average macro F1 across the four scenarios (0.7553 vs. 0.7510), while Krum and Multi-Krum remain strong baselines, especially in the benign, label-flipping, and model-scaling settings.
+
+The most defensible claim for AdaptiveGuard is a trade-off claim. Relative to pFL-IDS, AdaptiveGuard yields lower client-level false-positive rates in label flipping and model scaling, and it produces the stronger final delayed-activation classifier among the two personalized methods. However, pFL-IDS retains a small overall macro F1 advantage and consistently higher attacker-detection rates. Consequently, the benchmark supports the narrower statement that AdaptiveGuard is a competitive personalized Byzantine defense with scenario-dependent strengths, not a uniformly dominant method.
+
+\end{document}

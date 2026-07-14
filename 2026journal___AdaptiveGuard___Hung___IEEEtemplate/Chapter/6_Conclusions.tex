@@ -1,0 +1,110 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+This chapter concludes the thesis by summarizing key findings and contributions of the AdaptiveGuard framework for robust personalized federated intrusion detection in SDN environments. It reviews the principal outcomes, discusses current limitations, and proposes directions for future research.
+
+\section{Summary}
+\label{sec:summary}
+
+This thesis addresses the dual challenges of non-IID data and Byzantine attacks in federated network intrusion detection through the development of AdaptiveGuard, a framework that combines personalized representation learning with EMA-Based Adaptive Reputation Aggregation. The results contribute to robust federated learning for security-critical applications.
+
+The first major contribution is the personalized split-model architecture that separates shared feature extraction from domain-specific classification. This architecture enables effective personalization for non-IID network traffic data while maintaining the benefits of collaborative learning. Experimental results indicate that this architecture achieves comparable performance to standard FedAvg under normal conditions while supporting more stable behavior under several Byzantine attack settings.
+
+The second contribution is the EMA-Based Adaptive Reputation Aggregation mechanism that dynamically adjusts client trust scores based on their historical contributions and current behavior. The integration of exponential moving average (EMA) with multi-metric reputation scoring enables the system to adapt to evolving attack patterns and provides a more flexible defense than fixed reputation scoring approaches. The reputation mechanism incorporates cosine similarity, local F1 scores, and attack success rates to provide a comprehensive assessment of client behavior.
+
+The third contribution is the enhanced two-step poison detection mechanism inspired by the pFL-IDS paper, with reputation-based improvements for attack identification. The detection process computes similarity scores in two phases and combines them with reputation information to identify and filter malicious updates. In the experimental study, this mechanism helps AdaptiveGuard remain competitive across all evaluated attack scenarios, with particularly strong behavior in the label-flipping and delayed-activation settings.
+
+The fourth contribution is a comprehensive experimental evaluation on the UNSW-NB15 dataset with multiple attack scenarios. The results show that AdaptiveGuard achieves the highest average macro F1-score across the compared methods, while remaining close to the strongest baselines in the benign setting. Under label flipping attacks, AdaptiveGuard reaches a macro F1-score of 0.8553, slightly above Multi-Krum (0.8550) and pFL-IDS (0.8528), and clearly above FedAvg (0.8171). Under delayed activation attacks, AdaptiveGuard attains the highest observed macro F1-score of 0.6114, ahead of Multi-Krum (0.6105), Krum (0.6101), pFL-IDS (0.5946), and FedAvg (0.5930). Under model scaling attacks, AdaptiveGuard remains competitive at 0.9483 macro F1, very close to FedAvg (0.9496) and Multi-Krum (0.9484), and this scenario does not provide a clear separation between methods.
+
+The theoretical analysis provided in Chapter 4 demonstrates that AdaptiveGuard introduces acceptable computational overhead with server-side operations scaling linearly with the number of selected clients and model dimensionality. The convergence analysis shows that the framework can converge to useful solutions under non-IID data distributions through personalized learning and logit adjustment loss. The security analysis provides theoretical analysis under the stated assumptions on the system's ability to detect and mitigate Byzantine attacks under the assumption that at least 50% of clients are honest.
+
+\section{Limitations}
+\label{sec:limitations}
+
+Despite the significant contributions of this research, several limitations should be acknowledged and addressed in future work. These limitations provide opportunities for further improvement and extension of the AdaptiveGuard framework.
+
+The first limitation is the assumption that at least 50% of clients are honest. While this assumption is reasonable in many practical scenarios where the majority of network domains are trustworthy, the framework may not provide adequate protection in environments where malicious clients constitute the majority. Future work should explore mechanisms for robustness against majority attacks, possibly through cryptographic techniques or distributed consensus protocols.
+
+The second limitation is the focus on supervised learning with labeled data. In practice, obtaining labeled network traffic data for training can be challenging, especially for novel attack types. The framework does not currently support semi-supervised or unsupervised learning approaches that could leverage unlabeled data for improved detection. Extending the framework to support semi-supervised learning would enhance its practical applicability.
+
+The third limitation is the evaluation on a single dataset (UNSW-NB15). While this dataset is widely used and representative of network intrusion detection scenarios, evaluation on additional datasets would strengthen the validation of the approach. Future work should evaluate AdaptiveGuard on other network traffic datasets such as NSL-KDD, CIC-IDS2017, and real-world traffic data from production SDN environments.
+
+The fourth limitation is the computational overhead introduced by the reputation mechanism and poison detection. While the overhead is acceptable for the experimental setup, it may become significant in large-scale deployments with hundreds or thousands of clients. Optimizing the computational efficiency through techniques such as approximate similarity computation, incremental reputation updates, or parallel processing would improve scalability.
+
+The fifth limitation is the focus on specific attack types (label flipping, model scaling, and delayed activation). While these attacks represent common Byzantine attack scenarios, more sophisticated attacks such as backdoor injection, data poisoning at the source, or adaptive attacks that specifically target the reputation mechanism are not addressed. Future work should extend the defense mechanisms to handle a broader range of attack types.
+
+The sixth limitation is that the current model-scaling benchmark does not produce a strong performance gap between methods. In the reported logs, the top macro F1-scores under model scaling remain tightly clustered, and the round-level behavior stays relatively stable throughout training. This suggests that the implemented attack, together with the current clipping and aggregation pipeline, may not stress the system strongly enough to reveal clear method-level differences. Therefore, the model-scaling result should be interpreted cautiously and should not be used as evidence of decisive superiority for any single method.
+
+\section{Suggestions for Future Works}
+\label{sec:future_work}
+
+Based on the limitations identified above and the potential for further advancement, several directions for future research are proposed to extend and improve the AdaptiveGuard framework.
+
+\subsection{Extension to Semi-Supervised Learning}
+\label{subsec:semi_supervised}
+
+Extending AdaptiveGuard to support semi-supervised learning would significantly enhance its practical applicability by leveraging unlabeled data for improved detection. This could be achieved through techniques such as pseudo-labeling, consistency regularization, or contrastive learning. The semi-supervised approach would be particularly valuable for detecting novel attack types where labeled data is scarce.
+
+The reputation mechanism would need to be adapted to incorporate metrics related to the quality of pseudo-labels and the consistency of predictions across different data augmentations. This extension would require careful design to ensure that the semi-supervised learning process does not introduce vulnerabilities that could be exploited by malicious clients.
+
+\subsection{Integration with Cryptographic Techniques}
+\label{subsec:crypto}
+
+Integrating cryptographic techniques such as secure multi-party computation (MPC) or homomorphic encryption could provide additional security guarantees, especially in environments where the assumption of honest majority may not hold. These techniques could be used to verify that clients follow the prescribed training protocol without revealing their private data or model updates.
+
+The combination of cryptographic verification with reputation-based aggregation would provide a multi-layered defense mechanism. Cryptographic techniques would provide strong guarantees against protocol violations, while reputation-based aggregation would provide adaptive defense against sophisticated attacks that may circumvent cryptographic protections.
+
+\subsection{Adaptive Hyperparameter Tuning}
+\label{subsec:adaptive_hyperparameters}
+
+The current implementation uses fixed hyperparameters for the reputation mechanism, including the exploration constant, momentum parameter, and various weights. Implementing adaptive hyperparameter tuning using meta-learning or Bayesian optimization could improve performance across different datasets and attack scenarios.
+
+The hyperparameters could be tuned online based on the observed performance and attack patterns. For example, the exploration constant could be increased when the system detects potential new attackers, and decreased when the system is stable. This adaptive approach would make the framework more robust to varying environments and attack strategies.
+
+\subsection{Cross-Domain Transfer Learning}
+\label{subsec:transfer_learning}
+
+Exploring cross-domain transfer learning could improve the framework's ability to handle new domains with limited data. Pre-training the shared feature extractor on large-scale network traffic datasets from multiple domains could provide better initial representations that generalize well to new domains.
+
+The reputation mechanism could be extended to incorporate transfer learning metrics, such as the similarity of a new domain's data distribution to existing domains. This would enable the system to provide appropriate support to new domains while maintaining robustness against potential attacks from unfamiliar sources.
+
+\subsection{Real-Time Deployment and Monitoring}
+\label{subsec:realtime}
+
+Deploying AdaptiveGuard in real SDN environments and developing comprehensive monitoring tools would validate the practical effectiveness of the framework. Real-time deployment would address challenges such as handling streaming network traffic, managing dynamic client participation, and integrating with existing SDN controllers.
+
+Monitoring tools should provide visualization of reputation scores, attack detection alerts, and system performance metrics. These tools would enable network administrators to understand the system's behavior and take appropriate actions when attacks are detected. The monitoring system should also support retrospective analysis to identify patterns and improve the defense mechanisms.
+
+\subsection{Evaluation on Diverse Datasets}
+\label{subsec:diverse_datasets}
+
+Comprehensive evaluation on diverse network traffic datasets would strengthen the validation of the approach and identify potential limitations. Datasets such as NSL-KDD, CIC-IDS2017, CIC-IDS2018, and real-world traffic from production SDN environments should be used to evaluate the framework's performance across different data characteristics and attack types.
+
+The evaluation should include analysis of the framework's performance on different types of non-IID distributions, varying degrees of class imbalance, and different network topologies. This comprehensive evaluation would provide insights into the generalizability of the approach and identify areas for improvement.
+
+\subsection{Handling Sophisticated Adaptive Attacks}
+\label{subsec:adaptive_attacks}
+
+Developing defense mechanisms against sophisticated adaptive attacks that specifically target the reputation mechanism is an important direction for future work. These attacks could involve strategically manipulating reputation scores, mimicking honest behavior to build trust before launching attacks, or coordinating attacks across multiple clients to evade detection.
+
+Potential defenses include anomaly detection on reputation score patterns, temporal consistency checks, and game-theoretic analysis of attacker strategies. The framework could also incorporate adversarial training to improve robustness against adaptive attacks.
+
+\subsection{Integration with Other Security Mechanisms}
+\label{subsec:integration}
+
+Integrating AdaptiveGuard with other security mechanisms such as anomaly detection, signature-based IDS, and network traffic analysis could provide a multi-layered defense strategy. The reputation mechanism could incorporate signals from these complementary systems to improve attack detection accuracy.
+
+For example, clients flagged by anomaly detection systems could receive additional scrutiny in the reputation scoring process. Similarly, signature-based detection could provide immediate identification of known attack patterns, allowing the reputation mechanism to focus on detecting novel attacks.
+
+\section{Final Remarks}
+\label{sec:final_remarks}
+
+The research presented in this thesis indicates that personalized federated learning combined with EMA-Based Adaptive Reputation Aggregation is a viable approach to robust network intrusion detection in SDN environments. AdaptiveGuard shows competitive empirical performance in federated learning simulations on the UNSW-NB15 dataset under the evaluated Byzantine attack scenarios, especially in the label-flipping and delayed-activation settings, while remaining close to robust aggregation baselines in benign and model-scaling conditions.
+
+The contributions of this thesis provide evidence that adaptive reputation can be useful in robust federated learning for security-critical applications. The framework's ability to adapt to evolving attack patterns through EMA-based updates makes it a reasonable candidate for dynamic security environments, after further validation on additional datasets and scenarios.
+
+The limitations identified and the directions for future research provide a roadmap for continued advancement in this important area. As network security threats continue to evolve and federated learning becomes increasingly adopted for collaborative machine learning, robust defense mechanisms like AdaptiveGuard will be essential for ensuring the security and reliability of these systems.
+
+The development and evaluation of AdaptiveGuard suggest the potential of combining personalized learning with adaptive reputation-based aggregation to address the complex challenges of robust federated learning. This research opens further directions for exploring the integration of adaptive reputation mechanisms with federated learning security, with applications extending beyond network intrusion detection to other domains requiring robust collaborative learning.
+
+\end{document}

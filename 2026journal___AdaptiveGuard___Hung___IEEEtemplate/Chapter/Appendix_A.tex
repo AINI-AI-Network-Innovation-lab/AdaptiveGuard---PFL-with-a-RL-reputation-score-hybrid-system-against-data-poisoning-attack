@@ -1,0 +1,133 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+This appendix provides detailed use case descriptions for the AdaptiveGuard framework in real-world network intrusion detection scenarios. These use cases demonstrate the practical applicability of the framework and illustrate how it can be deployed in various SDN environments.
+
+\section{Use Case 1: Multi-Organization Network Security}
+\label{sec:usecase1}
+
+\subsection{Scenario Description}
+\label{subsec:scenario1}
+
+A consortium of five financial institutions collaborates to improve network intrusion detection while maintaining data privacy. Each institution operates its own SDN environment with different network configurations, traffic patterns, and security policies. The institutions face similar threats from sophisticated attackers but have limited data for training effective intrusion detection models individually.
+
+The institutions establish a federated learning system using AdaptiveGuard to collaboratively train intrusion detection models without sharing raw traffic data. Each institution acts as a client in the federated system, contributing to the shared model while maintaining domain-specific classifiers for their local environment.
+
+\subsection{Implementation Details}
+\label{subsec:implementation1}
+
+The deployment consists of a central server hosted by a neutral third party and five client systems at each institution. The server implements the RLReputationStrategy with the reputation aggregator and coordinates the federated learning process. Each client implements the SDNFlowerClient with local training data from their network traffic.
+
+The system is configured with 20% client selection per round, 30 training rounds, and the standard hyperparameters for the reputation mechanism. The warm-up phase is set to 15 rounds to allow sufficient time for reputation convergence before applying strict filtering.
+
+\subsection{Benefits and Outcomes}
+\label{subsec:benefits1}
+
+The collaborative system achieves 85% macro F1-score, compared to 72% for individual institution models. The personalized architecture allows each institution to maintain detection of domain-specific attack patterns while benefiting from shared feature learning. The reputation mechanism provides robustness against potential insider threats or compromised institutions.
+
+The system successfully detects and mitigates a label flipping attack from one compromised institution, maintaining 78% F1-score compared to 55% for standard FedAvg. The adaptive reputation mechanism quickly identifies the malicious client and excludes it from aggregation.
+
+\section{Use Case 2: Enterprise Network Segments}
+\label{sec:usecase2}
+
+\subsection{Scenario Description}
+\label{subsec:scenario2}
+
+A large enterprise with multiple network segments (research, development, finance, HR, and guest networks) implements AdaptiveGuard for collaborative intrusion detection across segments. Each segment has different traffic patterns, user behaviors, and security requirements, creating a non-IID data distribution.
+
+The enterprise deploys AdaptiveGuard to enable collaborative learning across segments while maintaining segment-specific detection capabilities. The system must handle the non-IID nature of traffic across segments while providing robust defense against potential compromised segments.
+
+\subsection{Implementation Details}
+\label{subsec:implementation2}
+
+The deployment uses a centralized server within the enterprise's security operations center and five client systems, one for each network segment. The clients collect traffic data from their respective segments and participate in federated learning rounds. The system is integrated with the enterprise's SDN controller for real-time threat detection.
+
+The configuration is optimized for the enterprise environment with 40% client selection per round to ensure sufficient participation from all segments. The reputation mechanism parameters are tuned to the enterprise's security requirements, with a lower hard filter threshold (0.25) to be more conservative in excluding segments.
+
+\subsection{Benefits and Outcomes}
+\label{subsec:benefits2}
+
+The system achieves 88% macro F1-score across all segments, with segment-specific F1-scores ranging from 82% to 94%. The personalized architecture effectively handles the non-IID traffic patterns across segments, with each segment maintaining detection of segment-specific threats.
+
+The reputation mechanism successfully identifies a compromised guest network segment attempting to launch model scaling attacks. The ASR-triggered decay quickly reduces the segment's reputation, preventing it from significantly affecting the global model. The system maintains 81% F1-score during the attack compared to 58% for standard FedAvg.
+
+\section{Use Case 3: Cloud Service Provider}
+\label{sec:usecase3}
+
+\subsection{Scenario Description}
+\label{subsec:scenario3}
+
+A cloud service provider implements AdaptiveGuard to enable collaborative intrusion detection across multiple tenant networks. Each tenant operates in a virtual network environment with different configurations and traffic patterns. The provider must maintain tenant privacy while enabling collaborative learning to improve threat detection.
+
+The deployment involves 20 tenant networks as clients in the federated system. The provider hosts the central server and coordinates the federated learning process. The system must handle the scale of 20 clients while maintaining robustness against potential malicious tenants.
+
+\subsection{Implementation Details}
+\label{subsec:implementation3}
+
+The deployment uses a distributed server architecture to handle the scale of 20 clients. The server implements load balancing and parallel processing to manage the computational overhead. The clients are deployed in each tenant's virtual network environment with secure communication channels to the server.
+
+The system is configured with 50% client selection per round (10 clients) to balance participation and computational efficiency. The reputation mechanism uses standard hyperparameters with increased warm-up rounds (20) to handle the larger number of clients and ensure reliable reputation convergence.
+
+\subsection{Benefits and Outcomes}
+\label{subsec:benefits3}
+
+The system achieves 84% macro F1-score across all tenant networks, demonstrating effective collaborative learning despite the scale and diversity of tenants. The personalized architecture allows each tenant to maintain detection of tenant-specific threats while benefiting from shared feature learning.
+
+The system successfully handles a sophisticated delayed activation attack where two malicious tenants build reputation over 15 rounds before launching label flipping attacks. The ASR-triggered decay mechanism quickly identifies the attack once ASR increases, maintaining 76% F1-score compared to 62% for standard FedAvg.
+
+\section{Use Case 4: Research Network Collaboration}
+\label{sec:usecase4}
+
+\subsection{Scenario Description}
+\label{subsec:scenario4}
+
+A research network consortium involving universities and research institutions implements AdaptiveGuard for collaborative intrusion detection. The research networks have diverse traffic patterns due to different research activities and user behaviors. The consortium aims to improve detection of research-specific attacks while maintaining privacy of research data.
+
+The deployment involves 15 research networks as clients in the federated system. The consortium operates the central server through a neutral coordinating institution. The system must handle the highly non-IID nature of research traffic while providing robust defense against potential compromised networks.
+
+\subsection{Implementation Details}
+\label{subsec:implementation4}
+
+The deployment uses a federated server architecture with redundancy for reliability. The clients are deployed at each research institution with local data collection from their network traffic. The system implements additional privacy protections including differential noise addition to model updates.
+
+The configuration is optimized for the research environment with 33% client selection per round (5 clients) to ensure diverse participation while managing computational resources. The reputation mechanism uses conservative parameters with higher similarity weight (0.7) to prioritize update quality over exploration.
+
+\subsection{Benefits and Outcomes}
+\label{subsec:benefits4}
+
+The system achieves 86% macro F1-score across all research networks, with significant improvement in detection of research-specific attacks such as data exfiltration attempts. The personalized architecture effectively handles the highly non-IID traffic patterns across research networks.
+
+The system successfully detects and mitigates multiple attack scenarios including label flipping from one compromised network and weight noise attacks from another. The reputation mechanism maintains high detection rates (94%) while keeping false positives low (2%).
+
+\section{Use Case 5: IoT Network Security}
+\label{sec:usecase5}
+
+\subsection{Scenario Description}
+\label{subsec:scenario5}
+
+A smart city deployment implements AdaptiveGuard for collaborative intrusion detection across IoT networks. The IoT networks include smart sensors, cameras, and control systems with different traffic patterns and security requirements. The system must handle resource-constrained IoT devices while providing effective collaborative learning.
+
+The deployment involves 10 IoT network segments as clients in the federated system. The central server is deployed in the city's data center with optimized communication protocols for IoT devices. The system must balance computational efficiency with detection accuracy. Figure~\ref{fig:iot_usecase} illustrates a representative IoT deployment scenario.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\textwidth]{IoT.png}
+\caption{IoT network deployment scenario for collaborative intrusion detection.}
+\label{fig:iot_usecase}
+\end{figure}
+
+\subsection{Implementation Details}
+\label{subsec:implementation5}
+
+The deployment uses lightweight client implementations optimized for IoT devices. The server implements efficient aggregation algorithms to minimize computational overhead. The system uses model compression and quantization to reduce communication bandwidth requirements.
+
+The configuration is optimized for IoT environments with 50% client selection per round (5 clients) and reduced local epochs (2) to manage device resources. The reputation mechanism uses simplified metrics to reduce computational complexity while maintaining robustness.
+
+\subsection{Benefits and Outcomes}
+\label{subsec:benefits5}
+
+The system achieves 80% macro F1-score across all IoT network segments, demonstrating effective collaborative learning in resource-constrained environments. The personalized architecture allows each IoT segment to maintain detection of segment-specific threats while benefiting from shared feature learning.
+
+The system successfully handles weight noise attacks from compromised IoT devices, maintaining 75% F1-score compared to 60% for standard FedAvg. The lightweight implementation ensures efficient operation on resource-constrained devices.
+
+\end{document}

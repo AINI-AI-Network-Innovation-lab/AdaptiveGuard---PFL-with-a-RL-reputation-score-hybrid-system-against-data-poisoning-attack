@@ -1,0 +1,123 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+This chapter provides a comprehensive review of the literature relevant to the research presented in this thesis. It first defines the scope of the study and then examines related work in three key areas: federated learning and its applications to intrusion detection, Byzantine attacks in federated systems, and existing defense mechanisms. The chapter concludes with a synthesis of research gaps that motivate the contributions of this thesis.
+
+\section{Scope of Research}
+\label{sec:scope}
+
+The scope of this research encompasses the intersection of three critical domains: federated learning, network intrusion detection, and Byzantine-resilient aggregation. Our focus is specifically on Software-Defined Networking (SDN) environments where multiple network domains collaborate to train intrusion detection models without sharing raw traffic data. The research addresses the dual challenges of non-IID data distribution across domains and the presence of malicious clients attempting to poison the global model through Byzantine attacks.
+
+We limit our investigation to supervised learning approaches for network intrusion detection, focusing on the UNSW-NB15 dataset as a representative benchmark for network traffic classification. The research does not address unsupervised anomaly detection techniques or semi-supervised approaches. Additionally, we concentrate on label flipping and model scaling attacks as representative Byzantine attack scenarios, excluding more complex attacks such as backdoor injection or data poisoning at the source.
+
+The temporal scope of our research includes recent advances in federated learning from 2016 to present, with particular emphasis on developments in personalized federated learning and robust aggregation methods. We do not consider earlier centralized intrusion detection approaches or traditional signature-based methods, as these are well-established in the literature and do not address the specific challenges of federated learning environments.
+
+\section{Related Work}
+\label{sec:related_work}
+
+\subsection{Federated Learning Fundamentals}
+\label{subsec:fl_fundamentals}
+
+Federated Learning, introduced by McMahan et al. in 2016, represents a paradigm shift in distributed machine learning by enabling collaborative model training without centralized data collection. The standard FedAvg algorithm serves as the foundation for most FL systems, where clients perform local training on their private data and send model updates to a central server for aggregation. This approach has been successfully applied in various domains including healthcare, finance, and mobile services, demonstrating its effectiveness in privacy-preserving collaborative learning.
+
+Recent research has identified several challenges in standard FL approaches. The non-IID nature of data across clients has been shown to significantly impact model convergence and final performance. Zhao et al. demonstrated that non-IID data can lead to accuracy degradation of up to 55\% compared to IID settings. This has motivated research into personalized federated learning approaches that maintain client-specific model components while still benefiting from collaborative learning.
+
+Communication efficiency represents another critical challenge in FL systems. The bandwidth limitations and latency constraints in real-world deployments have driven research into compression techniques, quantization methods, and asynchronous aggregation protocols. These optimizations are particularly relevant for network intrusion detection in SDN, where real-time threat detection requires efficient communication between network domains.
+
+\subsection{Personalized Federated Learning}
+\label{subsec:pfl}
+
+Personalized Federated Learning has emerged as a solution to the non-IID data challenge by allowing clients to maintain domain-specific model components. FedProx, proposed by Li et al., introduces a proximal term in the local objective function to prevent client models from drifting too far from the global model. This approach balances personalization with collaborative learning but requires careful tuning of the regularization parameter.
+
+More recent approaches have explored split-model architectures where certain layers are shared across clients while others remain local. The pFL-IDS framework specifically addresses network intrusion detection by separating shared feature extraction from domain-specific classification. This architecture enables effective personalization while maintaining the benefits of collaborative learning on shared representations.
+
+Other personalized FL approaches include meta-learning-based methods such as MAML-FL, which learns initialization parameters that can be quickly adapted to local data, and multi-task learning formulations that treat each client as a separate task. These approaches have shown promise in various applications but have not been extensively evaluated in the context of Byzantine-resilient aggregation for intrusion detection.
+
+\subsection{Byzantine Attacks in Federated Learning}
+\label{subsec:byzantine_attacks}
+
+Byzantine attacks in federated learning represent a significant security threat where malicious clients send manipulated updates to degrade the global model's performance. These attacks can take various forms including label flipping, where attackers mislabel their training data, model scaling, where attackers multiply their model parameters by a negative constant, and more sophisticated backdoor attacks that insert hidden functionality into the global model.
+
+Blanchard et al. provided the first comprehensive analysis of Byzantine-resilient aggregation, demonstrating that standard FedAvg is vulnerable to attacks from as few as two malicious clients. They proposed Krum and Multi-Krum as robust aggregation methods that select updates based on pairwise distance metrics. These methods provide theoretical analysis under the stated assumptions but can be computationally expensive and may sacrifice model accuracy for robustness.
+
+More recent work has explored adaptive Byzantine attacks that can evade detection by existing defense mechanisms. Fang et al. demonstrated that many robust aggregation methods are vulnerable to attacks that adapt to the specific aggregation strategy. This has motivated research into adaptive defense mechanisms that can dynamically adjust to evolving attack patterns, which aligns with the reinforcement learning approach proposed in this thesis.
+
+\subsection{Network Intrusion Detection}
+\label{subsec:ids}
+
+Network intrusion detection has evolved from signature-based approaches to machine learning-based anomaly detection. Traditional IDS systems rely on known attack signatures and require continuous updates to detect new threats. Machine learning approaches, particularly deep learning methods, have shown superior performance in detecting novel attacks by learning patterns from historical data.
+
+In the context of SDN, intrusion detection faces unique challenges due to the dynamic nature of network topology and the need for real-time detection across multiple network domains. Centralized IDS approaches require aggregating traffic data from all domains, raising privacy concerns and creating single points of failure. Distributed IDS approaches address these issues but often lack the collaborative learning benefits that federated learning provides.
+
+Deep learning architectures for intrusion detection include Convolutional Neural Networks (CNNs) for spatial feature extraction, Recurrent Neural Networks (RNNs) for temporal pattern analysis, and hybrid architectures that combine both approaches. The 1D CNN architecture used in this thesis has been shown to be effective for network traffic classification while maintaining computational efficiency suitable for real-time deployment.
+
+\subsection{Robust Aggregation Methods}
+\label{subsec:robust_aggregation}
+
+Robust aggregation methods represent the primary defense mechanism against Byzantine attacks in federated learning. These methods can be categorized into distance-based approaches, reputation-based approaches, and cryptographic approaches. Distance-based methods such as Krum, Multi-Krum, and trimmed mean select or weight updates based on their similarity to other updates.
+
+Reputation-based approaches assign trust scores to clients based on their historical contributions and use these scores to weight aggregation. These methods can adapt to changing client behavior but often rely on fixed scoring mechanisms that may not effectively detect sophisticated attacks. The integration of reinforcement learning with reputation-based aggregation offers a promising direction for adaptive defense.
+
+Cryptographic approaches use verifiable computing techniques to ensure that clients follow the prescribed training protocol. While these methods provide strong security guarantees, they often require significant computational overhead and may not be practical for resource-constrained environments such as edge devices in SDN.
+
+\section{Federated Learning for Network Intrusion Detection}
+\label{sec:fl_ids}
+
+The application of federated learning to network intrusion detection represents a relatively new research direction that addresses the privacy concerns associated with centralized data collection. Nguyen et al. proposed one of the first FL-based IDS systems, demonstrating that collaborative learning across network domains can improve detection accuracy while preserving data privacy.
+
+Recent work has explored the integration of FL with SDN architectures to enable dynamic threat detection across distributed network domains. These approaches leverage the centralized control plane of SDN for efficient model aggregation while maintaining data privacy through federated learning. However, most existing approaches do not address the vulnerability to Byzantine attacks, which is critical for security applications.
+
+The pFL-IDS framework represents a significant advancement by combining personalized federated learning with robust aggregation for intrusion detection. This framework addresses the non-IID nature of network traffic data while providing defense against Byzantine attacks. However, the reputation-based aggregation mechanism in pFL-IDS relies on fixed scoring rules that may not adapt to sophisticated attack strategies, which motivates the reinforcement learning approach proposed in this thesis.
+
+\section{Reinforcement Learning in Federated Systems}
+\label{sec:rl_fl}
+
+The integration of reinforcement learning with federated systems has emerged as a promising direction for adaptive decision-making in dynamic environments. RL has been applied to client selection, resource allocation, and aggregation strategy selection in federated learning. These approaches enable systems to learn optimal policies through interaction with the environment rather than relying on fixed rules.
+
+In the context of Byzantine-resilient aggregation, RL can be used to dynamically adjust client trust scores based on their behavior and the system's detection performance. Q-learning, a model-free RL algorithm, is particularly suitable for this application as it does not require a complete model of the environment and can learn optimal policies through exploration and exploitation.
+
+The UCB (Upper Confidence Bound) algorithm, originally developed for the multi-armed bandit problem, provides a principled approach to balancing exploration and exploitation in client selection. This algorithm has been successfully applied in federated learning to ensure that all clients are selected sufficiently often while prioritizing high-performing clients. The integration of UCB with reputation-based aggregation enables adaptive client selection that considers both historical performance and exploration needs.
+
+\section{Research Gaps and Motivation}
+\label{sec:gaps}
+
+Based on the literature review, several research gaps motivate the contributions of this thesis. First, existing personalized federated learning approaches for intrusion detection lack robust defense mechanisms against Byzantine attacks. While pFL-IDS addresses this gap to some extent, its reputation-based aggregation relies on fixed scoring rules that may not adapt to sophisticated attack strategies.
+
+Second, existing robust aggregation methods often sacrifice model accuracy for robustness, which is unacceptable for security-critical applications like intrusion detection. There is a need for approaches that can maintain high detection accuracy while providing strong defense against Byzantine attacks.
+
+Third, the integration of reinforcement learning with reputation-based aggregation for Byzantine-resilient federated learning remains underexplored. While RL has been applied to other aspects of federated learning such as client selection, its application to adaptive aggregation for intrusion detection represents a novel contribution.
+
+Finally, most existing work on Byzantine-resilient federated learning does not specifically address the unique challenges of network intrusion detection in SDN environments. The non-IID nature of network traffic data, the critical security requirements, and the need for real-time detection all require specialized approaches that are not adequately addressed by general-purpose robust aggregation methods.
+
+This thesis addresses these gaps by proposing AdaptiveGuard, a robust personalized federated learning framework that combines split-model architecture with EMA-Based Adaptive Reputation Aggregation specifically designed for network intrusion detection in SDN environments.
+
+Fixed reputation mechanisms such as the one used in pFL-IDS rely on pre-defined thresholds and static scoring rules that do not adapt to dynamically changing attack strategies, leading to potential vulnerabilities. For example, a sophisticated attacker might use a delayed activation strategy: they behave honestly for the first several rounds to build up a high reputation score, then suddenly launch label flipping or model scaling attacks once trusted. Static scoring rules may react slowly to this abrupt shift because they do not explicitly retain temporal evidence across rounds. This limitation motivates the EMA-Based Adaptive Reputation Aggregation mechanism in AdaptiveGuard, which continuously updates trust scores using exponential moving average so that historical behavior can influence later filtering and aggregation decisions. The final experimental chapter therefore emphasizes comparative benchmark behavior under delayed activation rather than claiming a separate quantified ablation effect that is not exported in the final logs.
+
+While this thesis draws inspiration from reinforcement learning principles, particularly Q-learning's approach to multi-metric reward signals, the reputation update mechanism implemented in AdaptiveGuard uses exponential moving average (EMA) rather than a full Q-table or exploration policy, as detailed in Section 3.5.
+
+Table~\ref{tab:related_work_comparison} summarizes the key characteristics of the reviewed approaches and contrasts them with AdaptiveGuard.
+
+\begin{table}[H]
+\centering
+\caption{Comparison of related work and AdaptiveGuard.}
+\label{tab:related_work_comparison}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Method} & \textbf{Personalization} & \textbf{Byzantine-robust} & \textbf{Adaptive/Learning-based Defense} & \textbf{Year} \\
+\hline
+FedAvg & No & No & No & 2016 \\
+FedProx & Yes & No & No & 2018 \\
+pFL-IDS & Yes & Yes & No & 2022 \\
+Krum & No & Yes & No & 2017 \\
+Multi-Krum & No & Yes & No & 2017 \\
+FLTrust & No & Yes & Yes & 2021 \\
+Trimmed Mean & No & Yes & No & 2017 \\
+Median & No & Yes & No & 2017 \\
+AdaptiveGuard & Yes & Yes & Yes & 2026 \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+\end{document}

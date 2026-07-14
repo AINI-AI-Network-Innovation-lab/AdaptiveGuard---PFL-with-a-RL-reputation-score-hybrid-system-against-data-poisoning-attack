@@ -1,0 +1,408 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+This chapter presents the detailed methodology of the AdaptiveGuard framework, a robust personalized federated learning system for network intrusion detection in SDN environments. It begins with an overview of the system architecture and then details each component, including the personalized split-model architecture, the UCB-based client selection mechanism, the EMA-Based Adaptive Reputation Aggregation algorithm, and the two-step poison detection mechanism. Mathematical formulations and pseudocode are provided to ensure reproducibility and clarity.
+
+\section{Overview}
+\label{sec:methodology_overview}
+
+The AdaptiveGuard framework is designed to address the dual challenges of non-IID data and Byzantine attacks in federated network intrusion detection. The system architecture consists of three main components: (1) a personalized split-model architecture that separates shared feature extraction from domain-specific classification, (2) a UCB-based client selection mechanism that balances exploration and exploitation in the learning process, and (3) an EMA-Based Adaptive Reputation Aggregation system that dynamically adjusts trust scores based on client behavior.
+
+The overall workflow of AdaptiveGuard operates in rounds, where each round consists of client selection, local training, update aggregation, and reputation update phases. In the general framework, the server can use UCB scores to prioritize clients for participation in the current round. Selected clients then perform local training using their private data, applying the two-phase training process with logit adjustment loss for shared features and cross-entropy loss for personalized classifiers. After local training, clients send their shared feature extractor parameters to the server, where the EMA-based aggregator\footnote{Named RLReputationAggregator in the implementation for legacy naming reasons; the actual mechanism is EMA-based as described in this section.} applies two-step poison detection and reputation-weighted aggregation to compute the updated global model. Finally, the reputation scores are updated based on client contributions and attack detection results. In the final benchmark reported in this thesis, however, all 20 clients participate in every round, so the empirical comparison mainly reflects the aggregation, reputation, and detection pipeline rather than selective sampling.
+
+This architecture enables effective personalization for non-IID network traffic data while providing robust defense against Byzantine attacks through adaptive reputation-based aggregation. The integration of EMA-based updates allows the system to continuously learn and adapt to evolving attack patterns, making it suitable for dynamic security environments.
+
+\subsection{Formal Threat Model}
+\label{subsec:threat_model}
+
+We define the formal threat model for AdaptiveGuard as follows:
+\begin{itemize}
+    \item \textbf{Number of clients}: Total of $N = 20$ clients participating in the federated learning process.
+    \item \textbf{Malicious client ratio}: Up to 30\% malicious clients (i.e., up to 6 malicious clients in the 20-client setup; clients 14–19 in the experiments).
+    \item \textbf{Types of attacks}: In the final benchmark reported in this thesis, we focus on three Byzantine attack settings: (1) label flipping (attackers mislabel attack samples as benign); (2) model scaling (attackers multiply model parameters by -1); and (3) delayed activation, implemented in the current code path as delayed label flipping starting from round 15. Other attack variants may be considered in future extensions, but they are not part of the final quantitative comparison in Chapter 5.
+    \item \textbf{Attack visibility}: We assume a white-box attack scenario where attackers are aware of the defense mechanisms (two-step poison detection and reputation aggregation) and can strategically adapt their behavior to evade detection.
+    \item \textbf{Collusion assumption}: We make no assumption of collusion between malicious clients, meaning attackers do not coordinate their updates to evade detection.
+    \item \textbf{Server trustworthiness}: The central server is fully trusted and honest—it correctly executes the client selection, aggregation, and reputation update processes without manipulating results.
+\end{itemize}
+
+Table~\ref{tab:adaptiveguard_pflids_comparison} provides a detailed comparison between AdaptiveGuard and the closely related pFL-IDS framework, highlighting key differences in client selection, reputation update, attack detection, and model architecture.
+
+\begin{table}[!htbp]
+\centering
+\caption{Comparison between AdaptiveGuard and pFL-IDS.}
+\label{tab:adaptiveguard_pflids_comparison}
+\begin{tabularx}{\textwidth}{|l|X|X|}
+\hline
+\textbf{Component} & \textbf{pFL-IDS} & \textbf{AdaptiveGuard} \\
+\hline
+UCB-based client selection & Not implemented. Uses random selection of clients. & Implemented, balancing exploration and exploitation based on reputation. \\
+\hline
+Reputation update & Fixed scoring mechanism with pre-defined rules. & Adaptive, using EMA and multi-metric reward (similarity, F1, ASR). \\
+\hline
+ASR-triggered reputation decay & Not implemented. & Implemented to quickly penalize clients with consistently high ASR. \\
+\hline
+Two-step detection & Basic two-step poison detection. & Two-step detection with reputation boost/penalty. \\
+\hline
+CNN architecture & 256, 128, 64 filters in Conv layers. & 64, 32, 16 filters in Conv layers (reduced to lower computational overhead). \\
+\hline
+\end{tabularx}
+\end{table}
+
+The key innovations of AdaptiveGuard over pFL-IDS are: (1) UCB-based client selection to balance exploration of new clients and exploitation of trusted clients, which helps in early detection of malicious clients that initially behave normally; (2) EMA-based adaptive reputation updates that dynamically adjust trust scores using multi-metric signals (cosine similarity, local F1 score, ASR) instead of fixed rules; (3) ASR-triggered reputation decay to quickly penalize clients with consistently high attack success rates; (4) EMA-based enhancement of the two-step poison detection (combining detection scores with reputation); and (5) a simplified CNN architecture to reduce computational overhead while maintaining classification performance.
+
+\section{System Architecture}
+\label{sec:system_architecture}
+
+The AdaptiveGuard system architecture follows a client-server paradigm typical of federated learning systems, with several key innovations for robust personalized learning. The server maintains the global shared feature extractor and the EMA-based reputation aggregator, while clients maintain their personalized classifier heads and local training data. Figure~\ref{fig:system_architecture} illustrates the overall architecture of the proposed framework.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{ANN.png}
+\caption{Overall architecture of the AdaptiveGuard framework in SDN-based federated intrusion detection.}
+\label{fig:system_architecture}
+\end{figure}
+
+\subsection{Server Components}
+\label{subsec:server_components}
+
+The server in AdaptiveGuard consists of three main components: the global model manager, the EMA-based reputation aggregator, and the client selection module. The global model manager maintains the shared feature extractor parameters and coordinates the aggregation process. The EMA-based reputation aggregator implements the exponential moving average-based reputation scoring mechanism and the two-step poison detection algorithm. The client selection module uses UCB scores to select clients for each training round.
+
+The server implements the RLReputationStrategy class\footnote{Named RLReputationStrategy in the implementation for legacy naming reasons; the actual mechanism is EMA-based as described in this section.}, which extends the standard FedAvg strategy with reputation-based client selection and aggregation. This strategy maintains the current global weights, tracks client metrics including accuracy, F1 score, and attack success rate, and coordinates the reputation update process. The server also implements comprehensive logging through the MetricsTracker class, which records round-level metrics, client-level metrics, reputation updates, and attack detection results.
+
+\subsection{Client Components}
+\label{subsec:client_components}
+
+Each client in AdaptiveGuard implements the SDNFlowerClient class, which extends the standard Flower NumPyClient with personalized learning capabilities. Clients maintain their local training and test data, their personalized classifier head, and the shared feature extractor received from the server. The client implementation supports the evaluated attack modes used in the final benchmark, namely label flipping, model scaling, and delayed-activation behavior built on top of these poisoning strategies.
+
+The client training process implements the two-phase learning approach specified in the pFL-IDS paper. In the first phase, the shared feature extractor is trained using logit adjustment loss to handle non-IID data distributions. In the second phase, the personalized classifier head is fine-tuned using standard cross-entropy loss. This separation enables effective personalization while maintaining collaborative learning on shared representations.
+
+Clients also implement local state persistence for their personalized classifier heads, allowing them to maintain domain-specific knowledge across training rounds. This is implemented through the \texttt{\_persist\_local\_head} and \texttt{\_restore\_local\_head} methods, which save and load the classifier state using client-specific storage functions.
+
+\section{Personalized Split-Model Architecture}
+\label{sec:split_model}
+
+The personalized split-model architecture is a key innovation of AdaptiveGuard that addresses the non-IID data challenge in federated intrusion detection. This architecture separates the neural network into two components: a shared feature extractor that is trained collaboratively across all clients, and a personalized classifier head that remains local to each client.
+
+\subsection{Model Architecture}
+\label{subsec:model_architecture}
+
+The shared feature extractor is implemented as a 1D convolutional neural network with three convolutional layers. The architecture uses 64, 32, and 16 filters respectively, with batch normalization, ReLU activation, and max pooling after each convolutional layer. In the current preprocessing pipeline, the input to the model is a 196-dimensional feature vector obtained after one-hot encoding categorical attributes and standardizing the merged UNSW-NB15 train/test data. The reduced filter count compared to the original pFL-IDS paper (256, 128, 64) improves generalization and reduces computational overhead while maintaining classification performance.
+
+The personalized classifier head consists of two fully connected layers with 32 hidden units and a final output layer with 10 units corresponding to the 10 attack classes in the UNSW-NB15 dataset. Dropout regularization with rate 0.2 is applied to prevent overfitting on local data. The classifier head is trained independently by each client, enabling it to capture domain-specific attack patterns while the shared feature extractor learns generalizable representations.
+
+The complete model architecture is implemented in the TrafficClassifier1DCNN class, which provides methods for accessing shared and local parameters separately. The \texttt{get\_shared\_params} method returns only the feature extractor parameters for transmission to the server, while the \texttt{get\_local\_params} method returns the classifier parameters for local persistence. This separation is essential for the personalized federated learning approach.
+
+\subsection{Communication Cost and Privacy Implications}
+\label{subsec:comm_privacy}
+
+The split-model architecture has significant implications for both communication cost and privacy:
+\begin{itemize}
+    \item \textbf{Communication efficiency}: Only the shared feature extractor parameters (8,208 parameters in the current 196-feature configuration) are transmitted between clients and the server each round. The personalized classifier head (12,650 parameters) remains entirely local and is never shared. As a result, the communicated portion is about 39.4\% of the full model rather than the full parameter set.
+    \item \textbf{Privacy preservation}: The personalized classifier head, which learns domain-specific patterns from each client's private traffic data, never leaves the client. This prevents the leakage of sensitive domain knowledge and ensures that each client's unique traffic characteristics remain private, even if the shared feature extractor is compromised.
+\end{itemize}
+
+\subsection{Two-Phase Training Process}
+\label{subsec:two_phase_training}
+
+The training process in AdaptiveGuard follows the two-phase approach specified in the pFL-IDS paper to handle non-IID data effectively. In the first phase, the shared feature extractor is trained using logit adjustment loss, which addresses class imbalance and domain shift in non-IID data distributions.
+
+The logit adjustment loss is defined as:
+\begin{equation}
+\mathcal{L}_{LA}(y, f(x)) = -\log\frac{\exp(f_y(x) + \tau \cdot \log \alpha_y)}{\sum_{y'} \exp(f_{y'}(x) + \tau \cdot \log \alpha_{y'})}
+\end{equation}
+where $f(x)$ represents the model output, $\tau$ is a temperature parameter set to 1.0, and $\alpha_y$ represents the class frequency in the local dataset. This adjustment ensures that the model pays more attention to under-represented classes, improving performance on imbalanced data distributions common in network intrusion detection.
+
+In the second phase, the personalized classifier head is fine-tuned using standard cross-entropy loss:
+\begin{equation}
+\mathcal{L}_{CE}(y, f(x)) = -\log \frac{\exp(f_y(x))}{\sum_{y'} \exp(f_{y'}(x))}
+\end{equation}
+This phase allows the classifier to learn domain-specific decision boundaries while the shared features remain fixed. The two-phase training is implemented with 4 epochs for each phase, using the Adam optimizer with learning rate 0.005 and gradient clipping with max norm 1.0 to ensure stable training.
+
+\section{UCB-Based Client Selection}
+\label{sec:ucb_selection}
+
+The client selection mechanism in AdaptiveGuard uses the Upper Confidence Bound (UCB) algorithm to balance exploration and exploitation in the learning process. In configurations where only a subset of clients is sampled each round, this approach ensures that clients with high reputation scores are selected frequently while still providing opportunities for all clients to participate, which is essential for maintaining model diversity and detecting potential attackers. In the final benchmark of Chapter 5, the participation fraction is set to 100\%, so UCB remains part of the framework design but does not change round-by-round client participation.
+
+\subsection{UCB Score Calculation}
+\label{subsec:ucb_calculation}
+
+The UCB score for each client is calculated as:
+\begin{equation}
+UCB_i = Q_i + c \sqrt{\frac{2 \ln T}{n_i}}
+\end{equation}
+where $Q_i$ represents the reputation score of client $i$, $T$ represents the total number of rounds, $n_i$ represents the number of times client $i$ has been selected, and $c$ is an exploration constant set to 0.1. The first term represents the exploitation component based on historical reputation, while the second term represents the exploration component that decreases as a client is selected more frequently.
+
+For clients that have never been selected ($n_i = 0$), the UCB score is set to a large value ($10^9$) to ensure they are selected in the next round. This guarantees that all clients are given the opportunity to participate, which is important for detecting potential attackers that may initially behave normally before launching attacks.
+
+\subsection{Selection Process}
+\label{subsec:selection_process}
+
+The client selection process is implemented in the \texttt{select\_clients} method of the RLReputationAggregator class. At each round, the method calculates UCB scores for all available clients and selects the top k clients with the highest scores, where k is determined by the \texttt{fraction\_fit} parameter and the total number of available clients. When \texttt{fraction\_fit} is set to 1.0 and all 20 clients are required, as in the benchmark reported in this thesis, this selection step becomes operationally neutral.
+
+The selection process considers both the current reputation scores and the exploration bonus, ensuring that high-reputation clients are selected frequently while still providing opportunities for lower-reputation clients to participate. This balance is crucial for maintaining robustness against sophisticated attacks where malicious clients may initially build high reputation before launching attacks.
+
+\section{EMA-Based Adaptive Reputation Aggregation}
+\label{sec:ema_aggregation}
+
+The EMA-Based Adaptive Reputation Aggregation mechanism is the core innovation of AdaptiveGuard, providing adaptive defense against Byzantine attacks through dynamic trust score adjustment. This mechanism uses exponential moving average (EMA) with multi-metric reputation scoring to continuously refine aggregation weights.
+
+\subsection{Reputation Score Initialization and Update}
+\label{subsec:reputation_update}
+
+Each client maintains a reputation score initialized to $Q_0 = 0.5$, representing neutral trust. The reputation is updated using exponential moving average (EMA) with momentum parameter $\beta = 0.1$, which balances the contribution of historical reputation and current behavior:
+\begin{equation}
+Q_{t+1} = (1 - \beta) Q_t + \beta R_t
+\end{equation}
+where $Q_t$ represents the reputation score of the client at round $t$, and $R_t$ represents the current reward calculated from multiple behavioral metrics.
+
+The reward calculation incorporates three key components that capture both benign and malicious behavior:
+\begin{itemize}
+    \item \textbf{Cosine similarity}: Measures the alignment between the client's model update and the reference (pre-global) model update, normalized to the range $[0, 1]$: $\frac{cos\_sim + 1}{2}$.
+    \item \textbf{Local F1 score}: Evaluates the client's model performance on its local test dataset, in the range $[0, 1]$.
+    \item \textbf{ASR penalty}: Penalizes clients with high attack success rates, in the range $[0, 1]$.
+\end{itemize}
+
+The combined reward is computed as a weighted sum:
+\begin{equation}
+R_t = w_{sim} \cdot \frac{cos\_sim + 1}{2} + w_{f1} \cdot F1 - w_{asr} \cdot ASR
+\end{equation}
+where $w_{\mathrm{sim}} = 0.6$, $w_{\mathrm{f1}} = 0.4$, and $w_{\mathrm{asr}} = 0.3$ are the weights for similarity, F1 score, and ASR penalty respectively. The final reward is clamped to the range $[0, 1]$ to ensure numerical stability.
+
+The weight values were selected based on empirical validation: cosine similarity is weighted highest ($w_{\mathrm{sim}} = 0.6$) because it directly indicates whether a client's update is aligned with the majority of honest clients, which is a strong signal of benign behavior. The F1 score weight ($w_{\mathrm{f1}} = 0.4$) ensures that clients with good detection performance are prioritized, while the ASR penalty weight ($w_{\mathrm{asr}} = 0.3$) provides a strong disincentive for malicious behavior. No formal hyperparameter tuning or sensitivity analysis was performed for these weights, which is a limitation of the current work (discussed further in Section 6.2).
+
+\subsection{ASR-Triggered Reputation Decay}
+\label{subsec:asr_decay}
+
+To enhance defense against sophisticated attacks, AdaptiveGuard implements ASR-triggered reputation decay. If a client maintains high ASR values (above threshold 0.5) for two consecutive rounds, their reputation is exponentially decayed:
+\begin{equation}
+Q_{t+1} = Q_t \cdot (1 - \delta)
+\end{equation}
+where $\delta = 0.3$ is the decay penalty. This mechanism ensures that clients consistently exhibiting high attack success rates are quickly penalized, even if their other metrics remain within acceptable ranges.
+
+The system tracks the number of consecutive rounds with high ASR for each client and applies the decay penalty when this count reaches 2. After applying the penalty, the counter is reset to allow for recovery if the client's behavior improves. This adaptive mechanism provides stronger defense against delayed activation attacks where malicious clients may behave normally initially before launching attacks.
+
+\section{Two-Step Poison Detection}
+\label{sec:poison_detection}
+
+The two-step poison detection mechanism in AdaptiveGuard is inspired by the pFL-IDS paper and enhanced with reputation-based improvements for better attack identification. This mechanism computes similarity scores in two phases and combines them with reputation information to identify and filter malicious updates. Algorithm~\ref{alg:two_step_poison} provides a formal pseudocode description of the process.
+
+\begin{algorithm}[H]
+\caption{Two-Step Poison Detection and Client Filtering}
+\label{alg:detection_filtering}
+\footnotesize
+
+\KwIn{Client updates $w_1,\dots,w_N$; previous global model $w_{t-1}$; reputation scores $Q_1,\dots,Q_N$; current round $t$; warm-up rounds $T_w=15$; reputation threshold $\tau_{\mathrm{rep}}=0.3$; hard-filter threshold $\tau_{\mathrm{hard}}=0.3$}
+
+\KwOut{Filtered client set $N_{filtered}$; combined scores $\{\mathrm{CombinedScore}_k\}$}
+
+\Begin{
+
+\tcc{Step 1: Compute pre-global model}
+$w_{pre}\leftarrow\frac{1}{N}\sum_{i=1}^{N}w_i$\;
+
+\ForEach{$k=1,\dots,N$}{
+$\delta_k\leftarrow\cos(w_{pre},\,w_{t-1}-w_k)$\;
+}
+
+$N_{normal}\leftarrow\{k\mid\delta_k<0\}$\;
+
+\If{$|N_{normal}|=0$}{
+Sort clients by $Q_k$ in descending order\;
+$N_{normal}\leftarrow$ top $50\%$ clients by reputation\;
+}
+
+\tcc{Step 2: Compute centroid similarity}
+
+$w_{centroid}\leftarrow
+\frac1{|N_{normal}|}
+\sum_{i\in N_{normal}}w_i$\;
+
+\ForEach{$k=1,\dots,N$}{
+$\delta'_k\leftarrow\cos(w_{centroid},\,w_{t-1}-w_k)$\;
+}
+
+\tcc{Convert the two-step similarities into a detection score}
+
+\ForEach{$k=1,\dots,N$}{
+$d_k\leftarrow \mathrm{DetectScore}(\delta_k,\delta'_k)$\tcp*{Higher means more likely benign}
+
+\eIf{$t\le T_w$}{
+$\alpha_t\leftarrow0.6$\;
+}{
+$\alpha_t\leftarrow0.3$\;
+}
+
+$\mathrm{CombinedScore}_k
+\leftarrow
+\alpha_tQ_k+(1-\alpha_t)d_k$\;
+
+$\mathrm{CombinedScore}_k
+\leftarrow
+\mathrm{CosineAdjust}(\mathrm{CombinedScore}_k,w_k,w_{t-1})$\;
+}
+
+\tcc{Client filtering}
+
+\If{$t\le T_w$}{
+$N_{filtered}\leftarrow\{k\mid Q_k\ge\tau_{\mathrm{rep}}\}$\;
+}
+\Else{
+$N_{filtered}\leftarrow
+\{k\mid
+\mathrm{CombinedScore}_k\ge\tau_{\mathrm{hard}}
+\text{ and } d_k\ge0.5\}$\;
+}
+
+\If{$|N_{filtered}|=0$}{
+$N_{filtered}\leftarrow\{1,\dots,N\}$\;
+}
+
+\Return{$N_{filtered},\{\mathrm{CombinedScore}_k\}$}
+
+}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{Reputation-Weighted Aggregation and Reputation Update}
+\label{alg:aggregation}
+\footnotesize
+
+\KwIn{Filtered client set $N_{filtered}$; client models $w_k$; previous global model $w_{t-1}$; combined scores $\mathrm{CombinedScore}_k$; clipping threshold $C=10.0$}
+
+\KwOut{Global model $w_t$; updated reputation scores $\{Q_k\}$}
+
+\Begin{
+
+\tcc{Norm clipping}
+
+\ForEach{$k\in N_{filtered}$}{
+\If{$\|w_k-w_{t-1}\|_2>C$}{
+$w_k\leftarrow
+w_{t-1}
++
+C\cdot
+\frac{w_k-w_{t-1}}
+{\|w_k-w_{t-1}\|_2}$\;
+}
+}
+
+\tcc{Reputation-weighted aggregation}
+
+\eIf{$\sum_{j\in N_{filtered}}
+\mathrm{CombinedScore}_j>0$}{
+
+$w_t\leftarrow
+\sum_{k\in N_{filtered}}
+\frac{\mathrm{CombinedScore}_k}
+{\sum_{j\in N_{filtered}}
+\mathrm{CombinedScore}_j}
+w_k$\;
+
+}{
+\tcc{Fallback: simple mean}
+
+$w_t\leftarrow
+\frac1{|N_{filtered}|}
+\sum_{k\in N_{filtered}}
+w_k$\;
+}
+
+\tcc{Reputation update}
+
+\ForEach{$k=1,\dots,N$}{
+$R_k\leftarrow$ reward computed from Eq.~3.5\;
+
+$Q_k\leftarrow
+(1-\beta)Q_k+\beta R_k$\;
+}
+
+\Return{$w_t,\{Q_k\}$}
+
+}
+\end{algorithm}
+
+\subsection{Step 1: Pre-Global Model Similarity}
+\label{subsec:step1}
+
+The first step computes a pre-global model by taking the weighted average of all client updates:
+\begin{equation}
+w_{pre} = \frac{1}{N} \sum_{i=1}^{N} w_i
+\end{equation}
+where $N$ is the number of selected clients and $w_i$ represents the update from client $i$. The pre-global model represents an estimate of what the global model would be if all updates were aggregated without filtering.
+
+For each client, the first similarity score is computed as the cosine similarity between the pre-global model and the difference between the previous global model and the client's update:
+\begin{equation}
+delta_k = cos(w_{pre}, w_{t-1} - w_t^k)
+\end{equation}
+where $w_{t-1}$ represents the previous global model and $w_t^k$ represents the current update from client $k$. This similarity measures how aligned the client's update direction is with the pre-global model.
+
+Clients with negative similarity scores ($\delta_k < 0$) are identified as potentially normal, as their updates move in a direction consistent with the pre-global model. If no clients are identified as normal through this criterion, the system falls back to selecting the top 50\% of clients by reputation score.
+
+\subsection{Step 2: Centroid-Based Similarity}
+\label{subsec:step2}
+
+The second step computes a centroid from the weights of clients identified as normal in the first step:
+\begin{equation}
+w_{centroid} = \frac{1}{|N_{\mathrm{normal}}|} \sum_{i \in N_{\mathrm{normal}}} w_i
+\end{equation}
+where $N_{\mathrm{normal}}$ represents the set of normal clients identified in step 1. The centroid represents a more robust estimate of the normal update direction by excluding potentially malicious clients.
+
+For each client, the second similarity score is computed as the cosine similarity between the centroid and the difference between the previous global model and the client's update:
+\begin{equation}
+delta'_k = cos(w_{centroid}, w_{t-1} - w_t^k)
+\end{equation}
+This second similarity provides a more robust measure by comparing against a centroid of normal clients rather than the pre-global model which may be influenced by malicious updates.
+
+\subsection{Score Combination and Filtering}
+\label{subsec:combination}
+
+The final detection score for each client is computed by combining the two similarity scores:
+\begin{equation}
+Delta_k = -delta_k + delta'_k
+\end{equation}
+Following the pFL-IDS paper, this score is normalized to binary values:
+\begin{equation}
+S_k = \begin{cases}
+1 & \text{if } Delta_k \geq 0 \\
+0 & \text{otherwise}
+\end{cases}
+\end{equation}
+
+The normalized detection score is then enhanced with reputation information. For clients with high detection scores ($S_k = 1$), the score is boosted by 0.2 times reputation. For clients with low detection scores ($S_k = 0$), the score is penalized by multiplying by the reputation. This RL enhancement ensures that clients with high reputation are given more benefit of the doubt, while clients with low reputation are treated more skeptically.
+
+The final combined score is used for filtering, where clients with combined scores below the hard filter threshold (0.3) are excluded from aggregation. During the warm-up phase (first 15 rounds), only reputation filtering is applied to allow the system to gather sufficient information about client behavior before applying strict filtering.
+
+\section{Aggregation Process}
+\label{sec:aggregation}
+
+The final aggregation process in AdaptiveGuard uses reputation-weighted averaging of the filtered client updates. For clients that pass the filtering criteria, their updates are weighted by their combined scores and aggregated to produce the new global model.
+
+\subsection{Weighted Aggregation}
+\label{subsec:weighted_aggregation}
+
+The aggregated weights are computed as:
+\begin{equation}
+w_{global} = \sum_{i \in N_{\mathrm{valid}}} \frac{S_i}{\sum_{j \in N_{\mathrm{valid}}} S_j} w_i
+\end{equation}
+where $N_{\mathrm{valid}}$ represents the set of clients that pass the filtering criteria, $S_i$ represents the combined score for client $i$, and $w_i$ represents the update from client $i$. This weighted aggregation ensures that clients with higher combined scores have more influence on the global model.
+
+If all clients are filtered out (which can happen in extreme attack scenarios), the system falls back to simple mean aggregation to ensure the learning process can continue. This fallback mechanism prevents the system from becoming stuck when facing severe attacks.
+
+\subsection{Update Clipping}
+\label{subsec:clipping}
+
+To prevent large malicious updates from significantly affecting the global model, AdaptiveGuard implements update norm clipping. Before aggregation, each client's update is clipped if its L2 norm exceeds a threshold (set to 10.0):
+\begin{equation}
+w_i^{clipped} = \begin{cases}
+w_i & \text{if } ||w_i - w_{global}||_2 \leq 10 \\
+w_{global} + 10 \cdot \frac{w_i - w_{global}}{||w_i - w_{global}||_2} & \text{otherwise}
+\end{cases}
+\end{equation}
+This clipping ensures that no single client can have an outsized influence on the global model, providing an additional layer of defense against Byzantine attacks.
+
+\section{Summary}
+\label{sec:methodology_summary}
+
+This chapter has presented the detailed methodology of the AdaptiveGuard framework, including the personalized split-model architecture, UCB-based client selection, EMA-Based Adaptive Reputation Aggregation, and two-step poison detection mechanisms. The combination of these components enables effective personalization for non-IID network traffic data while providing robust defense against Byzantine attacks. The integration of EMA-based updates allows the system to adapt dynamically to evolving attack patterns, making it suitable for the dynamic security environment of SDN-based intrusion detection. The next chapter will provide theoretical analysis of the proposed framework, including complexity analysis, convergence analysis, and security analysis.
+
+\end{document}

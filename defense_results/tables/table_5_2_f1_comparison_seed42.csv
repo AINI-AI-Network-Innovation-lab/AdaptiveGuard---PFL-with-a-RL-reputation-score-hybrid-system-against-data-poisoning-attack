@@ -1,0 +1,6 @@
+Method,No Attack Macro F1,No Attack Weighted F1,Label Flipping Macro F1,Label Flipping Weighted F1,Model Scaling Macro F1,Model Scaling Weighted F1,Delayed Activation Macro F1,Delayed Activation Weighted F1
+FedAvg,0.0533,,0.0716,,0.0301,,0.063,
+Krum,0.0954,,0.0754,,0.0729,,0.0478,
+Multi-Krum,0.0559,,0.0476,,0.0369,,0.0497,
+pFL-IDS,0.0557,,0.0879,,0.0725,,0.0734,
+AdaptiveGuard,0.0642,,0.0705,,0.0604,,0.0845,

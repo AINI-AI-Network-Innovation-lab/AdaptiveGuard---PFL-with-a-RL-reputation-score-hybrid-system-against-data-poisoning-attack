@@ -1,0 +1,63 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+\section{Problem Statement}
+\label{sec:problem_statement}
+
+\textbf{Note on Implementation:} The "implementation" described in this thesis refers to federated learning simulation, not production deployment on a real SDN infrastructure.
+
+The rapid advancement of Software-Defined Networking (SDN) has revolutionized network management by decoupling the control plane from the data plane, enabling centralized control and dynamic network configuration. However, this architectural shift has also introduced new security challenges, particularly in the realm of network intrusion detection. Traditional centralized intrusion detection systems (IDS) face significant limitations in SDN environments due to the distributed nature of network traffic, privacy concerns, and the need to move toward real-time deployment across multiple network domains.
+
+Federated Learning (FL) has emerged as a promising paradigm for collaborative machine learning that enables multiple clients to train a shared model without sharing their raw data. This approach is particularly attractive for network intrusion detection in SDN, as it allows different network domains to collaboratively learn attack patterns while preserving data privacy. However, standard FL approaches face two critical challenges in this context: (1) the non-IID (non-Independent and Identically Distributed) nature of network traffic data across different domains, and (2) the vulnerability to Byzantine attacks where malicious clients can poison the global model through manipulated updates.
+
+The problem addressed in this thesis is the development of a robust personalized federated learning framework for network intrusion detection in SDN environments that can effectively handle non-IID data while providing strong defense against Byzantine attacks. Existing solutions either sacrifice personalization for robustness or vice versa, and most fail to provide adaptive defense mechanisms that can dynamically adjust to evolving attack patterns. The challenge is to design a system that maintains high detection accuracy across diverse network domains while effectively identifying and mitigating malicious client contributions in a manner suitable for real-time settings after further engineering.
+
+\section{Research Background and Challenges}
+\label{sec:background}
+
+Network intrusion detection in SDN environments has been extensively studied in recent years, with various approaches ranging from signature-based detection to machine learning-based anomaly detection. Traditional centralized approaches require aggregating traffic data from multiple domains, which raises significant privacy concerns and creates single points of failure. Federated learning addresses these privacy concerns by enabling collaborative learning without data sharing, but introduces new challenges in the context of intrusion detection.
+
+The first major challenge is the non-IID nature of network traffic data across different network domains. Traffic patterns, attack types, and normal behavior vary significantly across different organizations, geographic regions, and network configurations. Standard FL approaches that train a single global model often fail to capture these domain-specific characteristics, leading to suboptimal detection performance on local data. Personalized federated learning approaches have been proposed to address this issue by maintaining domain-specific model components, but these approaches often lack robust defense mechanisms against malicious clients.
+
+The second critical challenge is the vulnerability of FL systems to Byzantine attacks. In the context of network intrusion detection, malicious clients can launch poisoning attacks such as label flipping, model scaling, or delayed activation to degrade the global model's performance. Existing defense mechanisms such as Krum, Multi-Krum, and median-based aggregation provide some protection but are often static in nature and fail to adapt to sophisticated attack strategies. Moreover, these approaches typically sacrifice model accuracy for robustness, which is unacceptable in security-critical applications like intrusion detection.
+
+Recent research has explored reputation-based aggregation strategies that assign trust scores to clients based on their historical contributions. However, these approaches often rely on fixed reputation scoring mechanisms that cannot dynamically adjust to changing client behavior or evolving attack patterns. The integration of reinforcement learning with reputation-based aggregation offers a promising direction, but existing implementations have not been specifically designed for the unique challenges of network intrusion detection in SDN environments.
+
+\section{Research Objectives and Conceptual Framework}
+\label{sec:objectives}
+
+The primary objective of this thesis is to develop and evaluate a robust personalized federated learning framework for network intrusion detection in SDN environments that addresses the dual challenges of non-IID data and Byzantine attacks. The proposed framework, named AdaptiveGuard, combines personalized representation learning with EMA-Based Adaptive Reputation Aggregation to achieve both high detection accuracy and theoretical security analysis under specified assumptions.
+
+To achieve this objective, the thesis focuses on three specific research goals. First, we design a split-model architecture that separates shared feature extraction from domain-specific classification, enabling effective personalization while maintaining collaborative learning benefits. Second, we develop an EMA-Based Adaptive Reputation Aggregation mechanism that dynamically adjusts trust scores based on client behavior and attack detection results. Third, we implement a comprehensive defense strategy that combines two-step poison detection with adaptive reputation-based filtering to provide robust protection against various Byzantine attack scenarios.
+
+The conceptual framework of AdaptiveGuard is built on three key components: (1) a personalized federated learning architecture with shared encoders and client-specific classifier heads, (2) a UCB-based client selection mechanism that balances exploration and exploitation in the learning process, and (3) an EMA-Based Adaptive Reputation Aggregation system that continuously learns and adapts to client behavior patterns. This framework is specifically designed for network intrusion detection in SDN, with considerations for the unique characteristics of network traffic data and the critical security requirements of intrusion detection systems.
+
+\section{Contributions}
+\label{sec:contributions}
+
+This thesis makes four main contributions to the field of robust federated learning for network intrusion detection:
+
+\begin{enumerate}
+\item \textbf{Personalized Split-Model Architecture}: We propose a novel split-model architecture for federated intrusion detection that separates shared feature extraction from domain-specific classification. This architecture enables effective personalization for non-IID network traffic data while maintaining the benefits of collaborative learning. The shared feature extractor is trained collaboratively across all clients, while each client maintains its own personalized classifier head that captures domain-specific attack patterns.
+
+\item \textbf{EMA-Based Adaptive Reputation Aggregation}: We develop an EMA-Based Adaptive Reputation Aggregation mechanism that dynamically adjusts client trust scores based on their historical contributions and current behavior. The system uses exponential moving average (EMA) to continuously refine reputation scores, enabling adaptive defense against evolving Byzantine attacks. The reputation scoring mechanism incorporates multiple metrics including cosine similarity, local F1 scores, and attack success rates.
+
+\item \textbf{Two-Step Poison Detection with Reputation Enhancement}: We implement an enhanced two-step poison detection mechanism inspired by the pFL-IDS paper, with reputation-based improvements for better attack identification. The detection process computes similarity scores in two phases: first relative to a pre-global model, then relative to a centroid of normal clients. These scores are combined with reputation information to identify and filter malicious updates effectively.
+
+\item \textbf{Comprehensive Experimental Evaluation}: Experiments are conducted on the UNSW-NB15 dataset with multiple attack scenarios, including label flipping, model scaling, and delayed activation attacks. The reported benchmark shows that AdaptiveGuard remains competitive with strong baselines, but not uniformly dominant: pFL-IDS is slightly stronger on average macro F1, while AdaptiveGuard offers lower client-level false-positive rates in some attack settings and a better final delayed-activation macro F1/ASR trade-off. The evaluation focuses on macro F1, weighted F1, ASR, and reputation-score evolution, while client-level detection behavior is discussed explicitly from the exported attack-detection logs.
+\end{enumerate}
+
+\section{Organization of Thesis}
+\label{sec:organization}
+
+The remainder of this thesis is organized as follows. Chapter 2 provides a comprehensive literature review covering federated learning fundamentals, Byzantine attacks in federated systems, network intrusion detection techniques, and existing robust aggregation methods. This chapter establishes the theoretical foundation and identifies research gaps that motivate our work.
+
+Chapter 3 presents the detailed methodology of the AdaptiveGuard framework. We describe the system architecture, the personalized split-model design, the UCB-based client selection mechanism, and the EMA-Based Adaptive Reputation Aggregation algorithm. Each component is explained with pseudocode and mathematical formulations to provide a complete understanding of the proposed approach.
+
+Chapter 4 provides theoretical analysis of the proposed framework, including computational complexity analysis, convergence analysis, and security analysis. We analyze the time and space complexity of each component, discuss the convergence properties of the personalized learning process, and provide theoretical analysis under the stated assumptions on the system's ability to detect and mitigate Byzantine attacks.
+
+Chapter 5 presents the experimental evaluation of the AdaptiveGuard framework. We describe the experimental setup, dataset characteristics, baseline methods, evaluation metrics, and attack scenarios. The chapter reports detection accuracy, attack success rates, reputation-score evolution, and comparative performance against baseline approaches, together with limited qualitative discussion of component behavior where separate ablation exports are unavailable.
+
+Chapter 6 concludes the thesis with a summary of key findings, limitations of the current work, and directions for future research. We discuss the practical implications of our work for network intrusion detection in SDN environments and outline potential extensions to other domains requiring robust personalized federated learning.
+
+\end{document}

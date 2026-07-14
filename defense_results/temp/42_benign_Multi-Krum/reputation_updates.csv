@@ -1,0 +1,1 @@
+round,client_id,selected,q_before,q_after,reward,cos_sim,gain,clamped_gain,client_asr,asr_penalty,cos_component,gain_component,is_byzantine,detection_score,combined_score

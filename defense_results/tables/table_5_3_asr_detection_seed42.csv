@@ -1,0 +1,6 @@
+Method,Label Flipping,Model Scaling,Delayed Activation,Detection Rate
+FedAvg,0.3608,0.3608,0.3608,
+Krum,0.3609,0.3608,0.3628,
+Multi-Krum,0.3468,0.354,0.3608,
+pFL-IDS,0.3608,0.3608,0.361,0.6667
+AdaptiveGuard,0.3527,0.3608,0.3774,0.3889

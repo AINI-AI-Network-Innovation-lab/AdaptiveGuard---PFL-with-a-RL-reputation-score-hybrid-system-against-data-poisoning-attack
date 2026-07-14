@@ -1,0 +1,187 @@
+\documentclass[../main.tex]{subfiles}
+\begin{document}
+
+This chapter provides a theoretical analysis of the AdaptiveGuard framework, including computational complexity, convergence behavior, and security properties. The analysis quantifies the time and space complexity of each component, discusses convergence characteristics of the personalized learning process, and establishes theoretical analysis under the stated assumptions for detecting and mitigating Byzantine attacks. These results clarify both the efficiency and robustness of the proposed framework.
+
+\section{Computational Complexity Analysis}
+\label{sec:complexity_analysis}
+
+We analyze the computational complexity of the main components of AdaptiveGuard: client selection, local training, reputation update, poison detection, and aggregation. Let N be the total number of clients, K be the number of selected clients per round, D be the dimensionality of the model parameters, and E be the number of local training epochs.
+
+\subsection{Client Selection Complexity}
+\label{subsec:selection_complexity}
+
+The client selection process computes UCB scores for all N clients and selects the top K clients. Computing the UCB score for each client involves O(1) operations: accessing the reputation score, selection count, and computing the square root and logarithm. Therefore, the total time complexity for client selection is O(N). Selecting the top K clients from N clients can be done in O(N log K) using a min-heap or O(N + K log N) using quickselect. In practice, K is typically much smaller than N, so the overall complexity is O(N log K).
+
+The space complexity for client selection is O(N) to store the UCB scores for all clients. This is minimal compared to other components and does not represent a significant overhead.
+
+\subsection{Local Training Complexity}
+\label{subsec:training_complexity}
+
+Local training complexity depends on the neural network architecture and the amount of local data. For the 1D CNN architecture used in AdaptiveGuard, the forward pass complexity is O(D) where D represents the total number of operations in the network. With E epochs and B batch size, the total complexity per client is O(E * (n/B) * D), where n is the number of local training samples.
+
+The backward pass has similar complexity to the forward pass, so the total training complexity per client is $O(E \cdot (n/B) \cdot D)$. Since training is performed in parallel across $K$ selected clients, the wall-clock time complexity is $O(E \cdot (n_{\max}/B) \cdot D)$, where $n_{\max}$ is the maximum number of samples among selected clients.
+
+The space complexity for local training is O(D) to store the model parameters and gradients, plus O(B * d) for batch storage where d is the input dimension. This is standard for neural network training and does not introduce additional overhead compared to baseline approaches.
+
+\subsection{Reputation Update Complexity}
+\label{subsec:reputation_complexity}
+
+The reputation update process computes cosine similarity between each client's update and the reference update, then updates the reputation score using EMA. Computing cosine similarity requires O(D) operations per client for vector dot product and norm computation. Therefore, the total time complexity for reputation updates across K clients is O(K * D).
+
+The EMA update is O(1) per client, so this does not add to the overall complexity. The space complexity for reputation updates is O(N) to store reputation scores and historical metrics for all clients, which is negligible compared to model storage.
+
+\subsection{Poison Detection Complexity}
+\label{subsec:detection_complexity}
+
+The two-step poison detection mechanism involves several operations. Step 1 computes the pre-global model by averaging K updates, which requires O(K * D) operations. Computing the first similarity for each client requires O(D) operations per client, totaling O(K * D). Step 2 computes the centroid of normal clients, which in the worst case requires O(K * D) operations. Computing the second similarity again requires O(K * D) operations.
+
+Therefore, the total time complexity for poison detection is O(K * D). The space complexity is O(K * D) to store intermediate computations including the pre-global model, centroid, and similarity scores. This is acceptable as it scales linearly with the number of selected clients and model dimensionality.
+
+\subsection{Aggregation Complexity}
+\label{subsec:aggregation_complexity}
+
+The weighted aggregation process computes weighted averages of the filtered client updates. Let M be the number of clients that pass filtering (M <= K). Computing the weighted sum requires O(M * D) operations. The update clipping step requires computing L2 norms, which is O(D) per client, totaling O(K * D) operations.
+
+Therefore, the total time complexity for aggregation is O(K * D). The space complexity is O(D) to store the aggregated weights, which is minimal.
+
+\subsection{Overall Complexity}
+\label{subsec:overall_complexity}
+
+The overall time complexity per round of AdaptiveGuard is dominated by local training, which is $O(E \cdot (n_{\max}/B) \cdot D)$. The server-side operations (selection, detection, aggregation) are $O(N + K \cdot D)$, which is typically much smaller than the training complexity. The space complexity is $O(N + K \cdot D)$ for server-side storage and $O(D)$ per client for local storage.
+
+Compared to baseline approaches such as standard FedAvg, AdaptiveGuard introduces additional overhead for reputation updates and poison detection, which is O(K * D). This overhead is acceptable given the security benefits provided, and is typically small compared to the training complexity.
+
+\section{Convergence Analysis}
+\label{sec:convergence_analysis}
+
+We analyze the convergence properties of AdaptiveGuard under the assumption of non-Byzantine clients and IID data distributions. The analysis considers the impact of personalized learning, reputation-based aggregation, and the two-phase training process on convergence.
+
+\subsection{Convergence under Non-IID Data}
+\label{subsec:non_iid_convergence}
+
+Standard federated learning algorithms such as FedAvg have been shown to converge under IID data assumptions but may fail to converge or converge to suboptimal solutions under non-IID data. The personalized split-model architecture in AdaptiveGuard addresses this challenge by separating shared feature learning from local classification.
+
+The shared feature extractor learns representations that are useful across all domains, while local classifiers adapt to domain-specific decision boundaries. Under the assumption that the underlying feature distribution has some common structure across domains, the shared feature extractor can converge to a useful representation even with non-IID label distributions.
+
+The logit adjustment loss used in the first training phase helps address class imbalance and domain shift by adjusting the logits based on class frequencies. This adjustment ensures that the model pays appropriate attention to minority classes, which is crucial for convergence on imbalanced non-IID data.
+
+\subsection{Impact of Reputation-Based Aggregation}
+\label{subsec:reputation_convergence}
+
+Reputation-based aggregation can affect convergence by weighting client updates differently based on their historical performance. In AdaptiveGuard, clients with high reputation scores have more influence on the global model, which can accelerate convergence if high-reputation clients consistently provide useful updates.
+
+However, reputation-based aggregation may slow convergence if the reputation scores are noisy or if clients with initially low reputation have useful contributions. The UCB-based client selection mechanism mitigates this issue by ensuring exploration of all clients, preventing the system from getting stuck in local optima due to insufficient exploration.
+
+The warm-up phase in AdaptiveGuard, where only reputation filtering is applied without strict hard filtering, allows the system to gather sufficient information about client behavior before applying strict filtering. This helps ensure that reputation scores are reliable before they significantly influence aggregation.
+
+\subsection{Convergence Discussion}
+\label{subsec:convergence_discussion}
+
+Under the assumptions of (1) bounded loss functions, (2) bounded gradients, (3) non-Byzantine clients, and (4) sufficiently small learning rates, we discuss that AdaptiveGuard can converge to a stationary point of the global objective function. The personalized nature of the framework means that each client converges to a local optimum that balances shared representation learning with domain-specific adaptation.
+
+The convergence rate depends on several factors including the degree of non-IIDness, the number of clients, the learning rate, and the reputation momentum parameter. In practice, the benchmark trajectories reported in Chapter 5 show relatively rapid empirical stabilization over the training horizon, especially in the easier settings where the macro F1 curves improve early and then fluctuate within a narrow range. This behavior is a practical advantage because it suggests that the framework can reach useful performance without requiring a very long burn-in period. Nevertheless, these observations should be interpreted as empirical evidence from the reported setup rather than as a universal convergence guarantee.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{convergence_analysis.png}
+\caption{Illustrative round-level convergence behavior under label-flipping and delayed-activation attacks. The plotted curves come from round-level training logs and are used qualitatively; the final chapter tables instead report post-hoc personalized evaluation after round 50.}
+\label{fig:convergence_analysis}
+\end{figure}
+
+\section{Security Analysis}
+\label{sec:security_analysis}
+
+We analyze the security properties of AdaptiveGuard against the Byzantine attack scenarios emphasized in the final benchmark, namely label flipping, model scaling, and delayed activation. In the current benchmark code path, the delayed-activation case is implemented as delayed label flipping beginning at round 15. The analysis considers the two-step poison detection mechanism, reputation-based filtering, and ASR-triggered decay. Other perturbation-style attacks are discussed only at a high level and are not part of the final quantitative comparison.
+
+\subsection{Detection of Label Flipping Attacks}
+\label{subsec:label_flipping_detection}
+
+Label flipping attacks involve malicious clients manipulating their training labels to degrade the global model. In the context of network intrusion detection, a typical label flipping attack changes attack labels to benign labels, causing the model to misclassify attacks as benign traffic.
+
+AdaptiveGuard detects label flipping attacks through multiple mechanisms. First, the two-step poison detection identifies clients whose updates have low similarity to the pre-global model and centroid of normal clients. Label flipping typically produces updates that move in a different direction from normal updates, resulting in low similarity scores.
+
+Second, the reputation mechanism tracks local F1 scores and attack success rates. Clients performing label flipping will have degraded local F1 scores on their test data and increased attack success rates, leading to reputation decay. The ASR-triggered decay mechanism provides additional defense by penalizing clients with consistently high ASR values.
+
+\subsection{Detection of Model Scaling Attacks}
+\label{subsec:model_scaling_detection}
+
+Model scaling attacks involve multiplying model parameters by a negative constant (typically -1) to invert the model's behavior. This attack is particularly dangerous as it can significantly degrade the global model with minimal computational overhead.
+
+The two-step poison detection mechanism is effective against model scaling attacks because scaled updates have very low cosine similarity with normal updates. The cosine similarity between a scaled update and the reference update approaches -1, which is well below the detection threshold.
+
+Additionally, update norm clipping prevents large magnitude updates from significantly affecting the global model. Model scaling attacks that multiply by large constants are clipped to the maximum allowed norm, limiting their impact.
+
+\subsection{Discussion of Other Perturbation Attacks}
+\label{subsec:weight_noise_detection}
+
+Other perturbation-style attacks, such as adding random noise to client updates, may also degrade the global model. These attacks can be more subtle than label flipping or model scaling because they do not always create an immediately obvious directional anomaly.
+
+AdaptiveGuard may still respond to such perturbations through the reputation mechanism. Clients submitting noisy or unstable updates are expected to show weaker local performance and lower consistency with the current global direction, which would in turn reduce their influence over time.
+
+The two-step poison detection may also provide partial protection because highly noisy updates should exhibit lower similarity to the pre-global model and centroid than benign updates. However, this remains a qualitative expectation in the present thesis rather than a separately benchmarked claim.
+
+\subsection{Resistance to Collusive Attacks}
+\label{subsec:collusive_attacks}
+
+Collusive attacks involve multiple malicious clients coordinating their updates to evade detection. AdaptiveGuard provides resistance to collusive attacks through several mechanisms.
+
+First, the two-step poison detection computes similarity relative to a centroid of normal clients, which is robust to collusion as long as the majority of clients are honest. If malicious clients are in the minority, their updates will be identified as outliers and excluded from the centroid computation.
+
+Second, the reputation mechanism tracks individual client behavior over time, making it difficult for malicious clients to maintain high reputation while consistently performing attacks. Even if malicious clients coordinate their updates initially, their reputation will decay as their attacks are detected through performance metrics.
+
+Third, the UCB-based client selection ensures exploration of all clients, preventing malicious clients from permanently excluding honest clients from participation.
+
+\subsection{Limitations of Security Analysis}
+\label{subsec:security_limitations}
+
+While our analysis provides insights into AdaptiveGuard's robustness, it is important to note several key limitations. First, the current analysis and experiments do not consider backdoor attacks, where malicious clients implant hidden triggers in the model to cause targeted misclassifications. Second, we do not analyze strong adaptive attacks where attackers have perfect knowledge of the defense mechanism and actively tune their attacks to evade detection. Third, our analysis of collusive attacks is theoretical and not empirically validated with large numbers of colluding clients (e.g., more than 2-3 colluders). These limitations represent important directions for future work.
+
+\subsection{Analysis of ASR-Triggered Decay}
+\label{subsec:asr_decay_analysis}
+
+The ASR-triggered reputation decay mechanism provides adaptive defense against sophisticated attacks that may evade initial detection. By tracking consecutive rounds with high ASR and applying exponential decay, the system can quickly penalize clients that consistently exhibit malicious behavior.
+
+The threshold of 0.5 for ASR and the requirement of 2 consecutive rounds before applying decay balance sensitivity and robustness. This prevents false positives from temporary performance fluctuations while ensuring that persistent attacks are detected and mitigated.
+
+The exponential decay factor of 0.3 ensures that reputation scores decrease significantly when the decay is triggered, but does not completely eliminate the client's opportunity for recovery. This allows for the possibility that a client may improve its behavior after being penalized.
+
+\subsection{Security Discussion}
+\label{subsec:security_discussion}
+
+Under the assumption that at least 50\% of clients are honest (non-Byzantine), we discuss that AdaptiveGuard can effectively detect and mitigate Byzantine attacks. The two-step poison detection mechanism can identify malicious updates as long as the centroid computation is not dominated by malicious clients.
+
+The reputation mechanism provides additional security by tracking client behavior over multiple rounds, making it difficult for malicious clients to evade detection through sophisticated attack strategies. The combination of detection mechanisms ensures that AdaptiveGuard maintains robustness even against adaptive Byzantine attacks.
+
+\section{Comparison with Baseline Approaches}
+\label{sec:baseline_comparison}
+
+We compare the theoretical properties of AdaptiveGuard with baseline approaches including standard FedAvg, Krum, and Multi-Krum.
+
+\subsection{Comparison with FedAvg}
+\label{subsec:vs_fedavg}
+
+Standard FedAvg has no defense against Byzantine attacks and is vulnerable to attacks from as few as 2 malicious clients. AdaptiveGuard provides comprehensive defense through reputation-based aggregation and poison detection, at the cost of additional computational overhead of O(K * D) per round.
+
+FedAvg converges under IID data but may fail to converge under non-IID data. AdaptiveGuard addresses this through personalized learning and logit adjustment loss, improving convergence on non-IID data distributions.
+
+\subsection{Comparison with Krum}
+\label{subsec:vs_krum}
+
+Krum provides robust aggregation by selecting the update with the smallest distance to other updates. Krum can tolerate up to floor((N-3)/2) Byzantine clients but may sacrifice model accuracy for robustness. AdaptiveGuard seeks a softer trade-off through reputation-weighted aggregation rather than hard selection, although the final benchmark in Chapter 5 does not show uniform accuracy gains over Krum.
+
+Krum has time complexity of $O(K^2 \cdot D)$ for computing pairwise distances, which is higher than AdaptiveGuard's $O(K \cdot D)$ complexity. AdaptiveGuard is therefore more efficient for large numbers of clients.
+
+\subsection{Comparison with Multi-Krum}
+\label{subsec:vs_multi_krum}
+
+Multi-Krum extends Krum by selecting multiple updates rather than a single update, providing better robustness at the cost of higher computational complexity. Multi-Krum has time complexity of $O(K^3 \cdot D)$, making it impractical for large-scale deployments.
+
+AdaptiveGuard provides a reputation-based alternative to Multi-Krum with significantly lower asymptotic server-side complexity. The reputation-weighted aggregation in AdaptiveGuard is more flexible than hard selection, although the empirical benchmark later shows that Multi-Krum remains a strong competitor in several settings.
+
+\section{Summary}
+\label{sec:theoretical_summary}
+
+This chapter has provided theoretical analysis of the AdaptiveGuard framework, including computational complexity analysis, convergence analysis, and security analysis. The computational complexity analysis shows that AdaptiveGuard introduces acceptable overhead compared to baseline approaches, with server-side operations scaling linearly with the number of selected clients and model dimensionality. The convergence analysis discusses why the personalized architecture can still reach useful solutions under non-IID data distributions through shared representation learning and local adaptation. The security analysis clarifies the mechanisms through which AdaptiveGuard can mitigate the evaluated Byzantine attacks under the stated honest-majority assumption, while leaving the final empirical balance between robustness and accuracy to the benchmark results in Chapter 5. The next chapter presents that experimental evaluation.
+
+\end{document}
